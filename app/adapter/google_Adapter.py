@@ -1,8 +1,10 @@
 from google import genai
 from google.genai import types
 
-from app.adapter.groq_Adapter import *
-
+import time
+import json
+from app.adapter.groq_Adapter import ClassifierAdapter, ClassificationResult
+from app_policy.policy import DEFAULT_POLICY
 
 class GeminiClassifierAdapter(ClassifierAdapter):
     """Base for Gemini models used as policy-driven moderation classifiers.
@@ -17,8 +19,6 @@ class GeminiClassifierAdapter(ClassifierAdapter):
     """
     name = "gemini"
     default_model: str = "gemini-3.8-flash"
-
-    DEFAULT_POLICY = GroqSafeguardAdapter.DEFAULT_POLICY
 
     RESPONSE_SCHEMA = {
         "type": "object",
@@ -38,7 +38,7 @@ class GeminiClassifierAdapter(ClassifierAdapter):
         max_output_tokens: int = 512,
     ):
         self.model = model or self.default_model
-        self.policy = policy or self.DEFAULT_POLICY
+        self.policy = policy or DEFAULT_POLICY
         self.max_output_tokens = max_output_tokens
         self.client = genai.Client(api_key=api_key)
 

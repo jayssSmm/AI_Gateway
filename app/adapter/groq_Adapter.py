@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 
 from groq import AsyncGroq 
 from app.semantics.message import *
+from app_policy.policy import DEFAULT_POLICY
 
 
 class ModelAdapter(ABC):
@@ -158,15 +159,6 @@ class GroqSafeguardAdapter(ClassifierAdapter):
     """
     name = "groq"
 
-    DEFAULT_POLICY = (
-        "You are a content moderator. Classify the user content against this policy.\n"
-        "Violations: hate/harassment, sexual content involving minors, self-harm "
-        "encouragement, violent threats, instructions for serious harm, illegal "
-        "activity facilitation.\n"
-        'Respond with ONLY JSON: {"violation": 0 or 1, "category": "<name or none>", '
-        '"rationale": "<one sentence>"}'
-    )
-
     def __init__(
         self,
         api_key: str,
@@ -174,7 +166,7 @@ class GroqSafeguardAdapter(ClassifierAdapter):
         policy: str | None = None,
     ):
         self.model = model
-        self.policy = policy or self.DEFAULT_POLICY
+        self.policy = policy or DEFAULT_POLICY
         self.client = AsyncGroq(api_key=api_key)
 
     async def classify(self, text: str) -> ClassificationResult:
