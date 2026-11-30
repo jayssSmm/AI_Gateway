@@ -29,3 +29,5 @@ output_prices = {
     "gemini-3.5-flash-lite": 1.25,
     "gemini-3.1-flash-lite": 0.75,
 }
+
+IMAGE_TOKEN_COST = 2048
