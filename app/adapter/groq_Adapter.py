@@ -1,11 +1,41 @@
-
 import json
 import time
 from abc import ABC, abstractmethod
 
 from groq import AsyncGroq 
 from app.semantics.message import *
+from app.semantics.message import ImagePart, TextPart, UnsupportedInputError
 from app_policy.policy import DEFAULT_POLICY
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _to_groq_content(content):
+    """Convert ChatMessage.content into what Groq's chat API accepts.
+
+    str stays a str. A list of parts becomes OpenAI-style content blocks:
+      TextPart  -> {"type": "text", "text": ...}
+      ImagePart -> {"type": "image_url", "image_url": {"url": "data:<mime>;base64,<data>"}}
+    (model_dump() on an ImagePart produced your own field names, which Groq
+    rejected with a 400.)
+    """
+    if isinstance(content, str):
+        return content
+    blocks = []
+    for part in content:
+        if isinstance(part, TextPart):
+            blocks.append({"type": "text", "text": part.text})
+        elif isinstance(part, ImagePart):
+            blocks.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:{part.media_type};base64,{part.data}"},
+            })
+        else:
+            raise UnsupportedInputError(f"unsupported content part: {type(part).__name__}")
+    return blocks
 
 
 class ModelAdapter(ABC):
@@ -27,7 +57,7 @@ class GroqAdapter(ModelAdapter):
     name = "groq"
     default_model: str = "openai/gpt-oss-120b"
 
-    def __init__(self, api_key: str, model: str | None = None):
+    def __init__(self, api_key: str = os.getenv("GROQ_API_KEY"), model: str | None = None):
         self.model = model or self.default_model
         self.client = AsyncGroq(api_key=api_key)
 
@@ -43,7 +73,7 @@ class GroqAdapter(ModelAdapter):
         # router BEFORE it picks an adapter. The adapter always uses self.model.
 
         return await self._complete(
-            [m.model_dump() for m in request.messages],
+            [{"role": m.role, "content": _to_groq_content(m.content)} for m in request.messages],
             request.temperature,
             request.max_tokens,
         )
@@ -67,6 +97,7 @@ class GroqAdapter(ModelAdapter):
             input_tokens=raw.usage.prompt_tokens,
             output_tokens=raw.usage.completion_tokens,
             latency_ms=latency,
+            finish_reason=raw.choices[0].finish_reason,
         )
 
 
@@ -81,9 +112,7 @@ class GroqLightweightAdapter(GroqAdapter):
 
 
 class GroqVisionAdapter(GroqAdapter):
-    """Image understanding. Your ChatMessage.content is `str`, so images can't
-    ride through generate(). They go through describe() and bypass ChatMessage.
-    Verify the model id against Groq's live /models list."""
+
     default_model = "qwen/qwen3.8-27b"
 
     async def describe(
@@ -115,7 +144,7 @@ class GroqPromptGuardAdapter(ClassifierAdapter):
 
     def __init__(
         self,
-        api_key: str,
+        api_key: str = os.getenv("GROQ_API_KEY"),
         model: str = "meta-llama/llama-prompt-guard-2-86m",
         threshold: float = 0.5,
     ):
@@ -161,7 +190,7 @@ class GroqSafeguardAdapter(ClassifierAdapter):
 
     def __init__(
         self,
-        api_key: str,
+        api_key: str = os.getenv("GROQ_API_KEY"),
         model: str = "openai/gpt-oss-safeguard-20b",
         policy: str | None = None,
     ):
