@@ -1,21 +1,15 @@
+from functools import lru_cache
+
 from transformers import AutoTokenizer
 
-models = [
-    "openai/gpt-oss-120b",
-    "openai/gpt-oss-20b",
-    "openai/gpt-oss-safeguard-20b",
-]
 
-tokenizers = {
-    model: AutoTokenizer.from_pretrained(model)
-    for model in models
-}
+@lru_cache(maxsize=None)
+def _tokenizer_for(model: str):
+    return AutoTokenizer.from_pretrained(model)
+
 
 def count_token_oss(input: str, model: str) -> int:
-    tokenizer = tokenizers[model]
-    tokens = tokenizer.encode(input)
-
-    return len(tokens)
+    return len(_tokenizer_for(model).encode(input))
 
 if __name__ == "__main__":
     text = "Explain cost-based LLM routing."

@@ -1,9 +1,13 @@
+from functools import lru_cache
+
 from google import genai
 from dotenv import load_dotenv
 
 load_dotenv()
 
-client = genai.Client()
+@lru_cache(maxsize=1)
+def _client():
+    return genai.Client()
 
 models = [
     "gemini-3.8-flash",
@@ -13,7 +17,7 @@ models = [
 ]
 
 def count_token_gemini(input: str, model: str) -> int:
-    response = client.models.count_tokens(
+    response = _client().models.count_tokens(
         model=model,
         contents=input
     )

@@ -1,11 +1,14 @@
+from functools import lru_cache
+
 from transformers import AutoTokenizer
-from app.routing.token_price.prices import IMAGE_TOKEN_COST
+
+@lru_cache(maxsize=None)
+def _tokenizer_for(model: str):
+    return AutoTokenizer.from_pretrained(model)
+
 
 def count_token_qwen(input: str, model: str = "Qwen/Qwen3.8-27B") -> int:
-    qwen = AutoTokenizer.from_pretrained(model)
-    tokens = qwen.encode(input)
-
-    return len(tokens)
+    return len(_tokenizer_for(model).encode(input))
 
 
 if __name__ == "__main__":
