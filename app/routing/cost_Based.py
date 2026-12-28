@@ -15,7 +15,8 @@ Adjust the import block to your project layout.
 """
 from __future__ import annotations
 
-import asyncio
+from uuid import UUID, uuid4
+import time
 import logging
 from dataclasses import dataclass, field
 from typing import Callable, Mapping, Protocol
@@ -23,9 +24,9 @@ from typing import Callable, Mapping, Protocol
 # ---- project imports (adjust paths) ---------------------------------------
 from app.routing.tokenizer.gemini import count_token_gemini
 from app.routing.tokenizer.oss import count_token_oss
-from app.routing.tokenizer.qwen import count_token_qwen, IMAGE_TOKEN_COST
+from app.routing.tokenizer.qwen import count_token_qwen
 
-from app.routing.token_price.prices import input_prices, output_prices
+from app.routing.token_price.prices import compute_cost, input_prices, output_prices, IMAGE_TOKEN_COST
 from app.routing.model_classification.output_cost import estimate_output_tokens
 from app.routing.model_classification.classification import MODELS, ROUTES  # the dicts you pasted
 from app.semantics.message import (  # the pydantic models you pasted
@@ -70,11 +71,6 @@ class AllModelsFailedError(RuntimeError):
 # ---------------------------------------------------------------------------
 # Usage tracking (swap for a DB-backed implementation later)
 # ---------------------------------------------------------------------------
-class UsageStore(Protocol):
-    async def record(
-        self, model: str, input_tokens: int, output_tokens: int, cost_usd: float
-    ) -> None: ...
-
 
 @dataclass
 class ModelUsage:
@@ -83,28 +79,41 @@ class ModelUsage:
     output_tokens: int = 0
     cost_usd: float = 0.0  # "shadow" cost while on free tier
 
+@dataclass
+class Attempt:  # field order matches the INSERT
+    request_id: UUID
+    attempt_no: int
+    model: str
+    capability: str
+    tier: str
+    success: bool
+    error_type: str | None
+    latency_ms: int
+    est_input_tokens: int
+    est_output_tokens: int
+    est_cost_usd: float
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_usd: float | None = None
+
+class UsageStore(Protocol):
+    async def record(self, attempt: Attempt) -> None: ...
 
 class InMemoryUsageStore:
-    """Process-local. For a DB, implement `UsageStore.record` with an INSERT
-    (or an upsert on a per-model/per-day row) and pass it to CostRouter."""
-
     def __init__(self) -> None:
         self._data: dict[str, ModelUsage] = {}
-        self._lock = asyncio.Lock()
 
-    async def record(
-        self, model: str, input_tokens: int, output_tokens: int, cost_usd: float
-    ) -> None:
-        async with self._lock:
-            u = self._data.setdefault(model, ModelUsage())
-            u.requests += 1
-            u.input_tokens += input_tokens
-            u.output_tokens += output_tokens
-            u.cost_usd += cost_usd
+    async def record(self, a: Attempt) -> None:
+        if not a.success:
+            return
+        u = self._data.setdefault(a.model, ModelUsage())
+        u.requests += 1
+        u.input_tokens += a.input_tokens
+        u.output_tokens += a.output_tokens
+        u.cost_usd += a.cost_usd
 
     def snapshot(self) -> dict[str, ModelUsage]:
         return dict(self._data)
-
 
 # ---------------------------------------------------------------------------
 # Token counting
@@ -142,12 +151,6 @@ def count_input_tokens(request: ChatRequest, model: str, supports_images: bool) 
             elif supports_images:
                 total += IMAGE_TOKEN_COST
     return total
-
-
-def compute_cost(model: str, input_tokens: int, output_tokens: int) -> float:
-    return (
-        input_tokens * input_prices[model] + output_tokens * output_prices[model]
-    ) / 1_000_000
 
 
 # ---------------------------------------------------------------------------
@@ -232,32 +235,38 @@ class CostRouter:
         return RoutingDecision(capability, tier, [c for _, _, c in ranked], rejected)
 
     # -- execution with fallback --------------------------------------------
-    async def execute(
-        self, request: ChatRequest, capability: str, tier: str
-    ) -> tuple[ChatResponse, RoutingDecision]:
+    async def execute(self, request, capability, tier):
         decision = self.route(request, capability, tier)
         errors: dict[str, Exception] = {}
+        request_id = uuid4()
 
-        for cand in decision.ranked:
-            adapter = self._adapters[cand.model]
+        for no, cand in enumerate(decision.ranked, 1):
+            base = (request_id, no, cand.model, capability, tier)
+            est = (cand.input_tokens, cand.output_tokens, cand.cost_usd)  # match your Candidate fields
+            start = time.perf_counter()
             try:
-                response = await adapter.generate(request)
-            except Exception as exc:  # incl. UnsupportedInputError, rate limits, 5xx
+                response = await self._adapters[cand.model].generate(request)
+            except Exception as exc:
+                ms = int((time.perf_counter() - start) * 1000)
                 log.warning("Model %s failed (%s); trying next", cand.model, exc)
                 errors[cand.model] = exc
+                await self._safe_record(Attempt(*base, False, type(exc).__name__, ms, *est))
                 continue
 
-            # Bill on what the provider reported, not on our estimate.
-            await self._usage.record(
-                cand.model,
-                response.input_tokens,
-                response.output_tokens,
-                compute_cost(cand.model, response.input_tokens, response.output_tokens),
-            )
+            ms = int((time.perf_counter() - start) * 1000)
+            cost = compute_cost(cand.model, response.input_tokens, response.output_tokens)
+            await self._safe_record(Attempt(
+                *base, True, None, ms, *est,
+                response.input_tokens, response.output_tokens, cost))
             return response, decision
 
         raise AllModelsFailedError(errors)
 
+    async def _safe_record(self, attempt: Attempt) -> None:
+        try:
+            await self._usage.record(attempt)
+        except Exception:
+            log.exception("Could not record usage")
 
 # ---------------------------------------------------------------------------
 # Default wiring
