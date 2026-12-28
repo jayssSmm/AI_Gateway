@@ -1,12 +1,21 @@
 from functools import lru_cache
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
 from app.routing.model_classification.classification import ROUTES
 from app.routing.token_price.prices import compute_cost
 from app.semantics.message import ChatMessage, ChatRequest
+
+from contextlib import asynccontextmanager
+import os
+import asyncpg
+from dotenv import load_dotenv
+from app.routing.cost_Based import CostRouter, build_default_adapters
+from app.routing.postgres_store import PostgresUsageStore
+
+load_dotenv()
 
 
 class ChatSubmission(BaseModel):
@@ -31,7 +40,19 @@ def _default_router() -> Any:
 
 
 def create_app(router: Any | None = None) -> FastAPI:
-    api = FastAPI(title="AI Gateway")
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if router is not None:  # tests inject their own router
+            app.state.router = router
+            yield
+            return
+        async with asyncpg.create_pool(os.environ["DATABASE_URL"]) as pool:
+            app.state.router = CostRouter(
+                build_default_adapters(), PostgresUsageStore(pool)
+            )
+            yield
+
+    api = FastAPI(title="AI Gateway", lifespan=lifespan)
 
     @api.get("/api/options")
     def get_options() -> dict[str, list[dict[str, Any]]]:
@@ -47,7 +68,7 @@ def create_app(router: Any | None = None) -> FastAPI:
         }
 
     @api.post("/api/chat")
-    async def chat(submission: ChatSubmission) -> dict[str, Any]:
+    async def chat(submission: ChatSubmission, http_request: Request) -> dict[str, Any]:
         route = (submission.classification, submission.tier)
         if route not in ROUTES:
             raise HTTPException(
@@ -55,7 +76,7 @@ def create_app(router: Any | None = None) -> FastAPI:
                 detail="That classification and tier combination is not available.",
             )
 
-        active_router = router if router is not None else _default_router()
+        active_router = http_request.app.state.router
 
         from app.routing.cost_Based import (
             AllModelsFailedError,
@@ -95,5 +116,11 @@ def create_app(router: Any | None = None) -> FastAPI:
         }
 
     return api
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with asyncpg.create_pool(os.environ["DATABASE_URL"]) as pool:
+        app.state.router = CostRouter(build_default_adapters(), PostgresUsageStore(pool))
+        yield
 
 app = create_app()
