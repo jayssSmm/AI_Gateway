@@ -31,3 +31,8 @@ output_prices = {
 }
 
 IMAGE_TOKEN_COST = 1282
+
+def compute_cost(model: str, input_tokens: int, output_tokens: int) -> float:
+    return (
+        input_tokens * input_prices[model] + output_tokens * output_prices[model]
+    ) / 1_000_000
