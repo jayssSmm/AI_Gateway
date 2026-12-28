@@ -69,6 +69,6 @@ def estimate_output_tokens(model: str, capability: str, input_tokens: int,
 
 if __name__ == "__main__":
     output = estimate_output_tokens(
-        "openai/gpt-oss-120b", "reasoning", 1000
+        "openai/gpt-oss-120b", "reasoning", 500
     )
     print("openai/gpt-oss-120b =", output)

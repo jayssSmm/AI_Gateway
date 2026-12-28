@@ -1,0 +1,215 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/samman_2007/fastapi/gateway/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/samman_2007/fastapi/gateway
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... 
+----------------------------- live log collection ------------------------------
+DEBUG    httpcore2.connection:_trace.py:45 connect_tcp.started host='huggingface.co' port=443 local_address=None timeout=None socket_options=None
+DEBUG    httpcore2.connection:_trace.py:45 connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x7f20b82a5d90>
+DEBUG    httpcore2.connection:_trace.py:45 start_tls.started ssl_context=<ssl.SSLContext object at 0x7f21698ae350> server_hostname='huggingface.co' timeout=None
+DEBUG    httpcore2.connection:_trace.py:45 start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x7f20b8edc380>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:36 GMT'), (b'content-encoding', b'gzip'), (b'ETag', b'W/"5cd0-9lXhaK2xyqY9GkdbkJUxLXw9/ac"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b68-755d45bd53cf605a0e9f3446;8b44ea18-f0ef-4943-8d8a-7ce011eaf175'), (b'RateLimit', b'"api";r=975;t=141'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'vary', b'Accept-Encoding'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Cache', b'Miss from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'1DgbQrWPp0cRzonBa9ZcoxpBZ3Ft7qgk2M-vIjaT5PxYVuFONKmC6g=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-120b "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 404, b'Not Found', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'64'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:37 GMT'), (b'ETag', b'W/"40-09f9IAqP13xarAhQxFS2W8rvRkM"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b69-2b1471b50d4cf45a0e085e28;7ea1bdda-9c60-4e6b-a73c-58458f898280'), (b'RateLimit', b'"api";r=974;t=140'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Error-Code', b'EntryNotFound'), (b'X-Error-Message', b'additional_chat_templates does not exist on "main"'), (b'X-Cache', b'Error from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'QmkUOW5MnQIEo027SJuYklDUq6uze6h_StkWOhUakyx5K0evOXyghQ=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-120b/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:37 GMT'), (b'content-encoding', b'gzip'), (b'ETag', b'W/"2433-jMhRGe5c5i7d2iW0AuciDXJrgOo"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b69-455c22c053c4a1ce5e511d9c;79a384b2-33ab-4940-b8a4-8e823086baa9'), (b'RateLimit', b'"api";r=973;t=140'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'vary', b'Accept-Encoding'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Cache', b'Miss from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'UTI-WS_hwxifNxVT4XI-9hKG9s_ZJf98kn3ak9-zJOr-ZHEmSu51CQ=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-120b/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:38 GMT'), (b'content-encoding', b'gzip'), (b'ETag', b'W/"5cd0-9lXhaK2xyqY9GkdbkJUxLXw9/ac"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b6a-02207e677c5cfc30383e6e37;13fe9b12-4024-40ab-b11d-da18e9dde9d5'), (b'RateLimit', b'"api";r=972;t=139'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'vary', b'Accept-Encoding'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Cache', b'Miss from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'JrAl2O69PEc146AsNpY1OYvTOm3tZkD4icT6Y1fUHlR28hEe37dKaw=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-120b "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:38 GMT'), (b'content-encoding', b'gzip'), (b'ETag', b'W/"58f6-Ww583pFl1rydHbkm6yokh/DAgiw"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b6a-4dad33ee4bf4773a30652db7;d185c426-0c42-4384-a78f-60ae82385f57'), (b'RateLimit', b'"api";r=971;t=139'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'vary', b'Accept-Encoding'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Cache', b'Miss from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'c_CzNN6jm9Zg5hmHEXTtQmPTH1yV8UXZfOKf1B3qAZVoXwjZIPYuOw=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-20b "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 404, b'Not Found', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'64'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:39 GMT'), (b'ETag', b'W/"40-09f9IAqP13xarAhQxFS2W8rvRkM"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b6b-7e4545984330cdee2eca92e9;b787b842-a404-4aeb-a32b-faaec95bc648'), (b'RateLimit', b'"api";r=970;t=138'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Error-Code', b'EntryNotFound'), (b'X-Error-Message', b'additional_chat_templates does not exist on "main"'), (b'X-Cache', b'Error from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'ctDardsYWuPnHDop1EFlkuEhm1xqkXoL-KM5Y-FBfFOzt429wSX08A=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-20b/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:39 GMT'), (b'content-encoding', b'gzip'), (b'ETag', b'W/"cf2-VLkT5pJkNACyAgaxfmSOXPRSFl0"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b6b-0c18fa686774cc4915da250b;31e7f2d4-5542-4b5c-92fb-c98659026d4c'), (b'RateLimit', b'"api";r=969;t=138'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'vary', b'Accept-Encoding'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Cache', b'Miss from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'3W2DYSW2XdLucnqhkbsKeCtCnoAGWfyPuk9-KSBDQzDwVZ7ZDcMF6A=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-20b/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:40 GMT'), (b'content-encoding', b'gzip'), (b'ETag', b'W/"58f6-Ww583pFl1rydHbkm6yokh/DAgiw"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b6c-214bb5cf401dea8b01a14690;b8e48481-522f-4cb6-9bc0-c4741fba3bca'), (b'RateLimit', b'"api";r=968;t=137'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'vary', b'Accept-Encoding'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Cache', b'Miss from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'qYLYolI70Cw63vZeWHS5l3SmipTBsrtrmCKYzerYAJCUA3BApplmZw=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-20b "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:40 GMT'), (b'content-encoding', b'gzip'), (b'ETag', b'W/"9a76-Yk2bL8q+825gEBo4nA4IUYUK2QE"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b6c-2ca2d9d366590a0e3499e99b;8af94e4d-6ba4-4d80-b4ae-12b74ee8dac4'), (b'RateLimit', b'"api";r=967;t=137'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'vary', b'Accept-Encoding'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Cache', b'Miss from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'OgPmcuHQI5c2yNgS6Iv7XnWSI1PbFmuV44UHmmNcjwtfnpBGfEpQOg=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-safeguard-20b "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 404, b'Not Found', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'64'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:41 GMT'), (b'ETag', b'W/"40-09f9IAqP13xarAhQxFS2W8rvRkM"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b6d-3cc7c0b35039d5c7668c9f9a;d8e39b9b-45cb-420f-9aed-7a3971b1d9cb'), (b'RateLimit', b'"api";r=966;t=136'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Error-Code', b'EntryNotFound'), (b'X-Error-Message', b'additional_chat_templates does not exist on "main"'), (b'X-Cache', b'Error from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'CuMSpD8Yj7Zyzlt6uI83To0sdnKpyroKa5s3sCS_AraZXd0bDSDJyQ=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-safeguard-20b/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:41 GMT'), (b'content-encoding', b'gzip'), (b'ETag', b'W/"95c-dITD1a9hhZpP/HXY0EdoqkUzmcc"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b6d-0a33acad4fc1f03b19884c79;e38b4f50-be7b-4b27-ae8b-3f4f9bce4d37'), (b'RateLimit', b'"api";r=965;t=136'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'vary', b'Accept-Encoding'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Cache', b'Miss from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'fQGrNTDqEJkzJL1jOC4Me4q7-FQeB1nmm_TX6QfOmnls_h1HaS5BYw=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-safeguard-20b/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=utf-8'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Mon, 28 Dec 2026 11:43:42 GMT'), (b'content-encoding', b'gzip'), (b'ETag', b'W/"9a76-Yk2bL8q+825gEBo4nA4IUYUK2QE"'), (b'X-Powered-By', b'huggingface-moon'), (b'X-Request-Id', b'Root=1-6b324b6e-33904b060c34beaf3d38f122;f82ae984-a229-4d1a-9c05-5631cbe9b17f'), (b'RateLimit', b'"api";r=964;t=135'), (b'RateLimit-Policy', b'"fixed window";"api";q=1000;w=300'), (b'cross-origin-opener-policy', b'same-origin'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Access-Control-Max-Age', b'86400'), (b'Access-Control-Allow-Origin', b'https://huggingface.co'), (b'Vary', b'Origin'), (b'vary', b'Accept-Encoding'), (b'Access-Control-Expose-Headers', b'X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy'), (b'X-Cache', b'Miss from cloudfront'), (b'Via', b'1.1 e9caaf69d03faf78cf0161aae33f7708.cloudfront.net (CloudFront)'), (b'X-Amz-Cf-Pop', b'CCU50-P6'), (b'Alt-Svc', b'h3=":443"; ma=86400'), (b'X-Amz-Cf-Id', b'2KQN9suNkTp-kuWJpDwQnEWgti8P1Vh3O9FkQczxTSRRSRdLyprCrQ=='), (b'Strict-Transport-Security', b'max-age=31536000')])
+INFO     httpx2:_client.py:1079 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-safeguard-20b "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'GET']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+collected 45 items / 27 deselected / 18 selected
+
+test_router.py::test_adapters_have_generate PASSED
+test_router.py::test_live[factual_qa] 
+-------------------------------- live log setup --------------------------------
+DEBUG    asyncio:selector_events.py:64 Using selector: EpollSelector
+stage=BUILD category='factual Q&A' route=(text, economy)
+stage=ROUTE
+-------------------------------- live log call ---------------------------------
+DEBUG    httpcore2.connection:_trace.py:45 connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=None socket_options=None
+DEBUG    httpcore2.connection:_trace.py:45 connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x7f20b76d94c0>
+DEBUG    httpcore2.connection:_trace.py:45 start_tls.started ssl_context=<ssl.SSLContext object at 0x7f2189aac850> server_hostname='generativelanguage.googleapis.com' timeout=None
+DEBUG    httpcore2.connection:_trace.py:45 start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x7f20b76d9400>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Mon, 28 Dec 2026 11:43:43 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=118'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+INFO     httpx2:_client.py:1079 HTTP Request: POST https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:countTokens "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Mon, 28 Dec 2026 11:43:43 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=100'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+INFO     httpx2:_client.py:1079 HTTP Request: POST https://generativelanguage.googleapis.com/v1/models/gemini-3.1-flash-lite:countTokens "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+plan primary  gemini-3.1-flash-lite    in~13     out~32    $0.000026
+plan fallback openai/gpt-oss-20b       in~12     out~128   $0.000039
+plan fallback gemini-3.5-flash-lite    in~13     out~32    $0.000042
+stage=EXECUTE
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Mon, 28 Dec 2026 11:43:43 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=279'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+INFO     httpx2:_client.py:1079 HTTP Request: POST https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:countTokens "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Mon, 28 Dec 2026 11:43:43 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=117'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+INFO     httpx2:_client.py:1079 HTTP Request: POST https://generativelanguage.googleapis.com/v1/models/gemini-3.1-flash-lite:countTokens "HTTP/1.1 200 OK"
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:45 receive_response_body.complete
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.started
+DEBUG    httpcore2.http11:_trace.py:45 response_closed.complete
+INFO     google_genai.models:models.py:8435 AFC is enabled with max remote calls: 10.
+DEBUG    httpcore2.connection:_trace.py:85 connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=None socket_options=None
+DEBUG    httpcore2.connection:_trace.py:85 connect_tcp.complete return_value=<httpcore2._backends.anyio.AnyIOStream object at 0x7f2189dc0230>
+DEBUG    httpcore2.connection:_trace.py:85 start_tls.started ssl_context=<ssl.SSLContext object at 0x7f20b76c96d0> server_hostname='generativelanguage.googleapis.com' timeout=None
+DEBUG    httpcore2.connection:_trace.py:85 start_tls.complete return_value=<httpcore2._backends.anyio.AnyIOStream object at 0x7f20b75c09e0>
+DEBUG    httpcore2.http11:_trace.py:85 send_request_headers.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:85 send_request_headers.complete
+DEBUG    httpcore2.http11:_trace.py:85 send_request_body.started request=<Request [b'POST']>
+DEBUG    httpcore2.http11:_trace.py:85 send_request_body.complete
+DEBUG    httpcore2.http11:_trace.py:85 receive_response_headers.started request=<Request [b'POST']>

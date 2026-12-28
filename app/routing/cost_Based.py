@@ -265,12 +265,6 @@ class CostRouter:
 def build_default_adapters() -> dict[str, ChatAdapter]:
     """Chat adapters only. The Gemini *Classifier* classes are moderation
     adapters (classify()), so Gemini chat goes through GeminiChatAdapter."""
-    from app.adapter.google_Adapter import (
-        Gemini31FlashLiteClassifier,
-        Gemini35FlashLiteClassifier,
-        Gemini36FlashClassifier,
-        Gemini38FlashClassifier
-    )
     from app.adapter.groq_Adapter import (
         GroqGeneralAdapter,
         GroqLightweightAdapter,
@@ -281,10 +275,6 @@ def build_default_adapters() -> dict[str, ChatAdapter]:
         "openai/gpt-oss-120b": GroqGeneralAdapter(),
         "openai/gpt-oss-20b": GroqLightweightAdapter(),
         "qwen/qwen3.8-27b": GroqVisionAdapter(),
-        "gemini-3.8-flash": Gemini38FlashClassifier(),
-        "gemini-3.6-flash": Gemini36FlashClassifier(),
-        "gemini-3.5-flash-lite": Gemini35FlashLiteClassifier(),
-        "gemini-3.1-flash-lite": Gemini31FlashLiteClassifier(),
     }
 
 
