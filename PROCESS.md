@@ -14,6 +14,9 @@ Accept a prompt, select a suitable model, return its response, and track its cos
 - **Usage and attempt tracking:** The API configures `PostgresUsageStore` in its lifespan. The router creates a request ID and records each model attempt, including estimated tokens/cost, elapsed time, success/failure, and provider-reported usage/cost on success. `db/init.sql` defines the `llm_attempts` table, while `InMemoryUsageStore` remains available for tests or standalone router use.
 - **Adapters and tests:** Google and Groq adapter modules exist. `app/test/test_router.py` includes offline fake-adapter cases for routing, cost math, image accounting, fallback, and usage. It also offers live provider tests.
 - **HTTP API and React form:** `app/main.py` exposes route options and a prompt endpoint that classifies each prompt before invoking the router. `frontend/` lets users enter a prompt and select a tier; it displays the answer, auto-detected classification, model, provider-reported tokens, and calculated cost.
+- **Dashboard API:** `app/main.py` composes APIRouters from `app/fastapi/`. `GET /api/dashboard/filters` returns distinct models/tiers, and `GET /api/dashboard/summary` returns filtered KPI totals and hourly/daily buckets from `llm_attempts`.
+- **Dashboard UI:** The React dashboard supports 24-hour, 7-day, and 30-day windows plus all/specific tier and model filters. Interactive SVG charts show attempts, actual tokens, and failed attempts; hovering a bucket shows per-model attempts, error types, latency, actual tokens, estimated failed tokens, and cost.
+- **Dashboard counting semantics:** Each `llm_attempts` row counts as one model attempt/request; each failed attempt counts as an error, including failures followed by successful fallback. Actual token/cost totals include successful attempts only. Failed-attempt token estimates are separately labeled in the hover detail.
 
 ## Gaps and items to verify
 
@@ -21,13 +24,15 @@ Accept a prompt, select a suitable model, return its response, and track its cos
 - **Tier compatibility:** The selected tier must have a route for the classifier's chosen capability. For example, text currently has economy/budget routes, while reasoning has premium/standard/economy; an incompatible selection is rejected with HTTP 422.
 - **Provider configuration:** The current default chat adapters use Groq. Set `GROQ_API_KEY` before submitting live prompts.
 - **Database setup:** The API startup requires `DATABASE_URL` and a PostgreSQL database with the schema from `db/init.sql` already applied. `asyncpg` is included in `requirements.txt`.
+- **Dashboard query performance:** The schema indexes `created_at` and `(model, created_at)`; consider a tier/time index if filtered dashboard queries become slow at production data volume.
 - **Context limits and model data:** Context-window filtering is conditional on model metadata containing a context window. Confirm that configured models have the needed metadata and matching price/tokenizer entries.
-- **Runtime verification:** Router tests use fake adapters; live model calls require provider credentials. The local API options endpoint and frontend build were verified previously, but the latest code changes need a fresh end-to-end check after fixing database setup and API test lifecycle.
+- **Runtime verification:** Router and dashboard tests use fakes; live model calls and dashboard queries against PostgreSQL need environment credentials and a provisioned schema. Shell test/build commands could not be run in the current sandbox because it cannot start without `slirp4netns`.
 
 ## Suggested next steps
 
-1. Add a way to query or aggregate recorded attempts for cost reporting; persistence currently records attempts but no reporting endpoint was found.
-2. Complete and verify model metadata, pricing, and tokenizer coverage; run offline tests and then credentialed live provider checks.
+1. Run the new dashboard API tests and frontend production build in an environment where shell commands can start.
+2. Verify dashboard SQL against PostgreSQL with `db/init.sql` applied and inspect query performance as attempt history grows.
+3. Complete and verify model metadata, pricing, and tokenizer coverage; run credentialed live provider checks.
 
 ## Running locally
 
@@ -35,4 +40,4 @@ Install backend dependencies with `python -m pip install -r requirements.txt`, s
 
 ## Assessment scope
 
-The API and form are implemented, and the API uses PostgreSQL to persist per-model attempt records. Prompt capability is selected server-side by the embeddings classifier; users choose only the tier. The API tests now enter the application lifespan. Live model requests require valid provider credentials.
+The API and form are implemented, and the API uses PostgreSQL to persist per-model attempt records. The dashboard routes and interactive SVG UI are implemented with attempt-level request/error counts and successful-attempt actual usage totals. Prompt capability is selected server-side by the embeddings classifier; users choose only the tier. Dashboard database integration and current changes still need runtime verification.

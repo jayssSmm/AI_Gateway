@@ -1,5 +1,8 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi.testclient import TestClient
 
+from app.fastapi.dashboard import _FILTERS_SQL
 from app.main import create_app
 from app.routing.model_classification.classification import ROUTES
 from app.semantics.message import ChatResponse
@@ -24,7 +27,52 @@ class FakeRouter:
         )
 
 
-def test_options_returns_configured_routes():
+class FakePool:
+    def __init__(self, rows=None):
+        self.rows = rows or []
+        self.calls = []
+
+    async def fetch(self, query, *args):
+        self.calls.append((query, args))
+        if query == _FILTERS_SQL:
+            return [
+                {"model": "model-a", "tier": "economy"},
+                {"model": "model-a", "tier": "premium"},
+                {"model": "model-b", "tier": "economy"},
+            ]
+
+        _, _, _, tier, model = args
+        matching = []
+        for row in self.rows:
+            if tier is not None and row["tier"] != tier:
+                continue
+            if model is not None and row["model"] != model:
+                continue
+            matching.append(row)
+        return matching
+
+
+def summary_row(bucket_start, model, tier, **overrides):
+    row = {
+        "bucket_start": bucket_start,
+        "model": model,
+        "tier": tier,
+        "requests": 1,
+        "errors": 0,
+        "tokens": 150,
+        "input_tokens": 100,
+        "output_tokens": 50,
+        "estimated_failed_tokens": 0,
+        "cost_usd": 0.00006,
+        "estimated_cost_usd": 0.00003,
+        "avg_latency_ms": 240.0,
+        "error_types": [],
+    }
+    row.update(overrides)
+    return row
+
+
+def test_options_returns_configured_tiers():
     with TestClient(create_app(router=FakeRouter())) as client:
         response = client.get("/api/options")
 
@@ -59,7 +107,7 @@ def test_chat_returns_answer_and_actual_usage_cost():
     assert classified_prompts == ["Say hello"]
 
 
-def test_chat_rejects_unknown_route_without_calling_router():
+def test_chat_rejects_tier_not_available_for_classification():
     router = FakeRouter()
     with TestClient(
         create_app(router=router, classifier=lambda _: ("reasoning", 0.2))
@@ -84,3 +132,133 @@ def test_chat_rejects_blank_prompt():
         )
 
     assert response.status_code == 422
+
+
+def test_dashboard_filters_returns_distinct_models_and_tiers():
+    pool = FakePool()
+    with TestClient(create_app(router=FakeRouter(), db_pool=pool)) as client:
+        response = client.get("/api/dashboard/filters")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "models": ["model-a", "model-b"],
+        "tiers": ["economy", "premium"],
+    }
+    assert pool.calls[0][0] == _FILTERS_SQL
+
+
+def test_dashboard_summary_defaults_to_hourly_24_hour_window():
+    now = datetime.now(timezone.utc)
+    current_hour = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)
+    pool = FakePool(
+        [
+            summary_row(current_hour, "model-a", "economy"),
+            summary_row(
+                current_hour,
+                "model-b",
+                "economy",
+                requests=1,
+                errors=1,
+                tokens=0,
+                input_tokens=0,
+                output_tokens=0,
+                estimated_failed_tokens=40,
+                cost_usd=0,
+                estimated_cost_usd=0.00002,
+                avg_latency_ms=75.0,
+                error_types=["TimeoutError"],
+            ),
+        ]
+    )
+    with TestClient(create_app(router=FakeRouter(), db_pool=pool)) as client:
+        response = client.get("/api/dashboard/summary")
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["window"] == "24h"
+    assert result["bucketSize"] == "hour"
+    assert result["filters"] == {"tier": None, "model": None}
+    assert result["totals"] == {
+        "requests": 2,
+        "tokens": 150,
+        "errors": 1,
+        "costUsd": 0.00006,
+    }
+    current_point = next(
+        point
+        for point in result["points"]
+        if datetime.fromisoformat(point["timestamp"]) == current_hour
+    )
+    assert [item["model"] for item in current_point["models"]] == [
+        "model-a",
+        "model-b",
+    ]
+    failed_model = current_point["models"][1]
+    assert failed_model["estimatedFailedTokens"] == 40
+    assert failed_model["avgLatencyMs"] == 75
+    assert failed_model["errorTypes"] == ["TimeoutError"]
+    query, args = pool.calls[0]
+    assert args[0] == "hour"
+    assert "created_at >= $2" in query
+    assert args[2] - args[1] == timedelta(hours=24)
+
+
+def test_dashboard_summary_applies_window_tier_and_model_filters():
+    now = datetime.now(timezone.utc)
+    current_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    pool = FakePool(
+        [
+            summary_row(current_day, "model-a", "economy"),
+            summary_row(current_day, "model-b", "economy"),
+            summary_row(current_day, "model-a", "premium"),
+        ]
+    )
+    with TestClient(create_app(router=FakeRouter(), db_pool=pool)) as client:
+        response = client.get(
+            "/api/dashboard/summary",
+            params={"window": "7d", "tier": "economy", "model": "model-a"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["bucketSize"] == "day"
+    assert response.json()["filters"] == {
+        "tier": "economy",
+        "model": "model-a",
+    }
+    assert response.json()["totals"]["requests"] == 1
+    assert response.json()["points"][-1]["models"][0]["model"] == "model-a"
+    query, args = pool.calls[0]
+    assert "tier = $4" in query
+    assert "model = $5" in query
+    assert args[0] == "day"
+    assert args[3:] == ("economy", "model-a")
+    assert args[2] - args[1] == timedelta(days=7)
+
+
+def test_dashboard_summary_returns_zero_filled_buckets_for_empty_data():
+    with TestClient(create_app(router=FakeRouter(), db_pool=FakePool())) as client:
+        response = client.get("/api/dashboard/summary", params={"window": "30d"})
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["totals"] == {
+        "requests": 0,
+        "tokens": 0,
+        "errors": 0,
+        "costUsd": 0,
+    }
+    assert result["bucketSize"] == "day"
+    assert all(point["models"] == [] for point in result["points"])
+    assert 30 <= len(result["points"]) <= 31
+
+
+def test_dashboard_summary_rejects_unsupported_window():
+    pool = FakePool()
+    with TestClient(create_app(router=FakeRouter(), db_pool=pool)) as client:
+        response = client.get(
+            "/api/dashboard/summary",
+            params={"window": "90d"},
+        )
+
+    assert response.status_code == 422
+    assert pool.calls == []
