@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Dashboard from "./Dashboard.jsx";
 
 async function readJson(response) {
   const body = await response.json();
@@ -18,6 +19,7 @@ function formatCost(value) {
 }
 
 export default function App() {
+  const [activeView, setActiveView] = useState("chat");
   const [tiers, setTiers] = useState([]);
   const [tier, setTier] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -77,7 +79,32 @@ export default function App() {
     Boolean(tier);
 
   return (
-    <main className="page-shell">
+    <div className="app-shell">
+      <nav className="app-nav" aria-label="Main navigation">
+        <span className="app-brand">AI Gateway</span>
+        <div>
+          <button
+            type="button"
+            className={activeView === "chat" ? "active" : ""}
+            aria-current={activeView === "chat" ? "page" : undefined}
+            onClick={() => setActiveView("chat")}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            className={activeView === "dashboard" ? "active" : ""}
+            aria-current={activeView === "dashboard" ? "page" : undefined}
+            onClick={() => setActiveView("dashboard")}
+          >
+            Dashboard
+          </button>
+        </div>
+      </nav>
+      {activeView === "dashboard" ? (
+        <Dashboard />
+      ) : (
+      <main className="page-shell">
       <section className="gateway-card" aria-labelledby="page-title">
         <div className="eyebrow">AI GATEWAY</div>
         <h1 id="page-title">Ask a model</h1>
@@ -145,6 +172,8 @@ export default function App() {
         )}
       </section>
       <footer>Model cost is calculated from provider-reported token usage.</footer>
-    </main>
+      </main>
+      )}
+    </div>
   );
 }
