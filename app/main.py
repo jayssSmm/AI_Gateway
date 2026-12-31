@@ -1,5 +1,4 @@
-from functools import lru_cache
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, field_validator
@@ -21,7 +20,6 @@ load_dotenv()
 class ChatSubmission(BaseModel):
     prompt: str
     tier: str
-    classification: str
 
     @field_validator("prompt")
     @classmethod
@@ -32,14 +30,10 @@ class ChatSubmission(BaseModel):
         return value
 
 
-@lru_cache(maxsize=1)
-def _default_router() -> Any:
-    from app.routing.cost_Based import CostRouter, build_default_adapters
-
-    return CostRouter(build_default_adapters())
-
-
-def create_app(router: Any | None = None) -> FastAPI:
+def create_app(
+    router: Any | None = None,
+    classifier: Callable[[str], tuple[str, float]] | None = None,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if router is not None:  # tests inject their own router
@@ -55,25 +49,32 @@ def create_app(router: Any | None = None) -> FastAPI:
     api = FastAPI(title="AI Gateway", lifespan=lifespan)
 
     @api.get("/api/options")
-    def get_options() -> dict[str, list[dict[str, Any]]]:
-        routes_by_classification: dict[str, list[str]] = {}
-        for classification, tier in ROUTES:
-            routes_by_classification.setdefault(classification, []).append(tier)
-
-        return {
-            "classifications": [
-                {"value": classification, "tiers": tiers}
-                for classification, tiers in routes_by_classification.items()
-            ]
-        }
+    def get_options() -> dict[str, list[str]]:
+        return {"tiers": sorted({tier for _, tier in ROUTES})}
 
     @api.post("/api/chat")
     async def chat(submission: ChatSubmission, http_request: Request) -> dict[str, Any]:
-        route = (submission.classification, submission.tier)
+        if classifier is None:
+            from app.routing.model_classification.embeddings import classify
+
+            classify_prompt = classify
+        else:
+            classify_prompt = classifier
+
+        capability, classification_score = classify_prompt(submission.prompt)
+        route = (capability, submission.tier)
         if route not in ROUTES:
+            available_tiers = sorted(
+                tier for route_capability, tier in ROUTES
+                if route_capability == capability
+            )
             raise HTTPException(
                 status_code=422,
-                detail="That classification and tier combination is not available.",
+                detail=(
+                    f"Prompt classified as {capability!r}, which has no "
+                    f"{submission.tier!r} tier route. Available tiers: "
+                    f"{', '.join(available_tiers)}."
+                ),
             )
 
         active_router = http_request.app.state.router
@@ -90,7 +91,7 @@ def create_app(router: Any | None = None) -> FastAPI:
         try:
             response, _ = await active_router.execute(
                 request,
-                capability=submission.classification,
+                capability=capability,
                 tier=submission.tier,
             )
         except (NoRouteError, NoEligibleModelError) as exc:
@@ -104,7 +105,8 @@ def create_app(router: Any | None = None) -> FastAPI:
         return {
             "answer": response.content,
             "model": response.model_used,
-            "classification": submission.classification,
+            "classification": capability,
+            "classificationScore": classification_score,
             "tier": submission.tier,
             "costUsd": compute_cost(
                 response.model_used,
@@ -116,11 +118,5 @@ def create_app(router: Any | None = None) -> FastAPI:
         }
 
     return api
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    async with asyncpg.create_pool(os.environ["DATABASE_URL"]) as pool:
-        app.state.router = CostRouter(build_default_adapters(), PostgresUsageStore(pool))
-        yield
 
 app = create_app()

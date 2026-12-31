@@ -25,63 +25,62 @@ class FakeRouter:
 
 
 def test_options_returns_configured_routes():
-    client = TestClient(create_app(router=FakeRouter()))
-
-    response = client.get("/api/options")
+    with TestClient(create_app(router=FakeRouter())) as client:
+        response = client.get("/api/options")
 
     assert response.status_code == 200
-    options = {
-        item["value"]: item["tiers"]
-        for item in response.json()["classifications"]
-    }
-    for classification, tier in ROUTES:
-        assert tier in options[classification]
+    assert response.json()["tiers"] == sorted({tier for _, tier in ROUTES})
 
 
 def test_chat_returns_answer_and_actual_usage_cost():
     router = FakeRouter()
-    client = TestClient(create_app(router=router))
+    classified_prompts = []
 
-    response = client.post(
-        "/api/chat",
-        json={
-            "prompt": "  Say hello  ",
-            "classification": "text",
-            "tier": "economy",
-        },
-    )
+    def fake_classifier(prompt: str) -> tuple[str, float]:
+        classified_prompts.append(prompt)
+        return "text", 0.12
+
+    with TestClient(create_app(router=router, classifier=fake_classifier)) as client:
+        response = client.post(
+            "/api/chat",
+            json={"prompt": "  Say hello  ", "tier": "economy"},
+        )
 
     assert response.status_code == 200
     result = response.json()
     assert result["answer"] == "A sample answer"
     assert result["model"] == "openai/gpt-oss-20b"
+    assert result["classification"] == "text"
+    assert result["classificationScore"] == 0.12
     assert result["costUsd"] == (100 * 0.075 + 50 * 0.30) / 1_000_000
     sent_request, capability, tier = router.calls[0]
     assert sent_request.messages[0].content == "Say hello"
     assert (capability, tier) == ("text", "economy")
+    assert classified_prompts == ["Say hello"]
 
 
 def test_chat_rejects_unknown_route_without_calling_router():
-    client = TestClient(create_app())
-
-    response = client.post(
-        "/api/chat",
-        json={
-            "prompt": "Hello",
-            "classification": "vision",
-            "tier": "economy",
-        },
-    )
+    router = FakeRouter()
+    with TestClient(
+        create_app(router=router, classifier=lambda _: ("reasoning", 0.2))
+    ) as client:
+        response = client.post(
+            "/api/chat",
+            json={"prompt": "Hello", "tier": "budget"},
+        )
 
     assert response.status_code == 422
+    assert "reasoning" in response.json()["detail"]
+    assert router.calls == []
 
 
 def test_chat_rejects_blank_prompt():
-    client = TestClient(create_app(router=FakeRouter()))
-
-    response = client.post(
-        "/api/chat",
-        json={"prompt": "   ", "classification": "text", "tier": "economy"},
-    )
+    with TestClient(
+        create_app(router=FakeRouter(), classifier=lambda _: ("text", 0.1))
+    ) as client:
+        response = client.post(
+            "/api/chat",
+            json={"prompt": "   ", "tier": "economy"},
+        )
 
     assert response.status_code == 422

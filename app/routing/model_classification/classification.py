@@ -19,6 +19,7 @@ ROUTES = {
     ("vision", "premium"):     ["qwen/qwen3.8-27b"],
     ("vision", "standard"):    ["qwen/qwen3.8-27b"],
 
+    ("text", "premium"):       ["openai/gpt-oss-120b"],
     ("text", "economy"):       ["openai/gpt-oss-20b"],
     ("text", "budget"):        ["openai/gpt-oss-20b"],
 }

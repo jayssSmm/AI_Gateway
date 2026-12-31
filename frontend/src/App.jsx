@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 async function readJson(response) {
   const body = await response.json();
@@ -18,19 +18,13 @@ function formatCost(value) {
 }
 
 export default function App() {
-  const [classifications, setClassifications] = useState([]);
-  const [classification, setClassification] = useState("");
+  const [tiers, setTiers] = useState([]);
   const [tier, setTier] = useState("");
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState(null);
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-
-  const selectedClassification = useMemo(
-    () => classifications.find((item) => item.value === classification),
-    [classifications, classification],
-  );
 
   useEffect(() => {
     let active = true;
@@ -39,12 +33,9 @@ export default function App() {
       .then(readJson)
       .then((data) => {
         if (!active) return;
-        const options = data.classifications || [];
-        setClassifications(options);
-        if (options.length > 0) {
-          setClassification(options[0].value);
-          setTier(options[0].tiers[0] || "");
-        }
+        const options = data.tiers || [];
+        setTiers(options);
+        setTier(options[0] || "");
       })
       .catch((loadError) => {
         if (active) setError(loadError.message);
@@ -58,17 +49,6 @@ export default function App() {
     };
   }, []);
 
-  function changeClassification(event) {
-    const nextClassification = event.target.value;
-    const nextOption = classifications.find(
-      (item) => item.value === nextClassification,
-    );
-    setClassification(nextClassification);
-    setTier(nextOption?.tiers[0] || "");
-    setResult(null);
-    setError("");
-  }
-
   async function submitPrompt(event) {
     event.preventDefault();
     setSubmitting(true);
@@ -79,7 +59,7 @@ export default function App() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, classification, tier }),
+        body: JSON.stringify({ prompt, tier }),
       });
       setResult(await readJson(response));
     } catch (submitError) {
@@ -93,7 +73,7 @@ export default function App() {
     !loadingOptions &&
     !submitting &&
     prompt.trim().length > 0 &&
-    Boolean(classification) &&
+    tiers.length > 0 &&
     Boolean(tier);
 
   return (
@@ -102,8 +82,8 @@ export default function App() {
         <div className="eyebrow">AI GATEWAY</div>
         <h1 id="page-title">Ask a model</h1>
         <p className="intro">
-          Choose a classification and tier. The gateway picks an available
-          model and reports the cost from its actual token usage.
+          The gateway classifies your prompt, selects an available model, and
+          reports the cost from its actual token usage.
         </p>
 
         <form onSubmit={submitPrompt}>
@@ -118,37 +98,24 @@ export default function App() {
             required
           />
 
-          <div className="select-row">
-            <div className="field">
-              <label htmlFor="classification">Classification</label>
-              <select
-                id="classification"
-                value={classification}
-                onChange={changeClassification}
-                disabled={loadingOptions || classifications.length === 0}
-              >
-                {classifications.map((item) => (
-                  <option value={item.value} key={item.value}>
-                    {item.value.charAt(0).toUpperCase() + item.value.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="tier">Tier</label>
-              <select
-                id="tier"
-                value={tier}
-                onChange={(event) => setTier(event.target.value)}
-                disabled={!selectedClassification}
-              >
-                {(selectedClassification?.tiers || []).map((option) => (
-                  <option value={option} key={option}>
-                    {option.charAt(0).toUpperCase() + option.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="field tier-field">
+            <label htmlFor="tier">Tier</label>
+            <select
+              id="tier"
+              value={tier}
+              onChange={(event) => {
+                setTier(event.target.value);
+                setResult(null);
+                setError("");
+              }}
+              disabled={loadingOptions || tiers.length === 0}
+            >
+              {tiers.map((option) => (
+                <option value={option} key={option}>
+                  {option.charAt(0).toUpperCase() + option.slice(1)}
+                </option>
+              ))}
+            </select>
           </div>
 
           {error && (
@@ -169,7 +136,8 @@ export default function App() {
               <span className="cost">{formatCost(result.costUsd)}</span>
             </div>
             <p className="model-line">
-              {result.model} · {result.inputTokens} input /{" "}
+              Classified as {result.classification} · {result.model} ·{" "}
+              {result.inputTokens} input /{" "}
               {result.outputTokens} output tokens
             </p>
             <div className="answer">{result.answer}</div>
