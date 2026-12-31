@@ -19,7 +19,7 @@ from uuid import UUID, uuid4
 import time
 import logging
 from dataclasses import dataclass, field
-from typing import Callable, Mapping, Protocol
+from typing import AsyncIterator, Callable, Mapping, Protocol
 
 # ---- project imports (adjust paths) ---------------------------------------
 from app.routing.tokenizer.gemini import count_token_gemini
@@ -32,6 +32,7 @@ from app.routing.model_classification.classification import MODELS, ROUTES  # th
 from app.semantics.message import (  # the pydantic models you pasted
     ChatRequest,
     ChatResponse,
+    ChatStreamEvent,
     UnsupportedInputError,
     to_parts,
 )
@@ -159,6 +160,8 @@ def count_input_tokens(request: ChatRequest, model: str, supports_images: bool) 
 class ChatAdapter(Protocol):
     async def generate(self, request: ChatRequest) -> ChatResponse: ...
 
+    def stream(self, request: ChatRequest) -> AsyncIterator["ChatStreamEvent"]: ...
+
 
 class CostRouter:
     def __init__(
@@ -259,6 +262,96 @@ class CostRouter:
                 *base, True, None, ms, *est,
                 response.input_tokens, response.output_tokens, cost))
             return response, decision
+
+        raise AllModelsFailedError(errors)
+
+    async def stream(self, request, capability, tier, decision=None):
+        decision = decision or self.route(request, capability, tier)
+        errors: dict[str, Exception] = {}
+        request_id = uuid4()
+
+        for no, cand in enumerate(decision.ranked, 1):
+            adapter = self._adapters[cand.model]
+            stream_method = getattr(adapter, "stream", None)
+            if stream_method is None:
+                errors[cand.model] = NotImplementedError(
+                    f"Streaming is not supported by {cand.model}"
+                )
+                continue
+
+            base = (request_id, no, cand.model, capability, tier)
+            estimate = (cand.input_tokens, cand.output_tokens, cand.cost_usd)
+            start = time.perf_counter()
+            emitted_text = False
+            chunks: list[str] = []
+            try:
+                final_response = None
+                usage_estimated = False
+                async for event in stream_method(request):
+                    if event.response is not None:
+                        final_response = event.response
+                        usage_estimated = event.usage_estimated
+                    if event.text:
+                        emitted_text = True
+                        chunks.append(event.text)
+                        yield ChatStreamEvent(text=event.text)
+
+                if final_response is None:
+                    raise RuntimeError(
+                        f"Streaming adapter for {cand.model} ended without usage metadata"
+                    )
+
+                response = final_response.model_copy(
+                    update={"content": "".join(chunks) or final_response.content}
+                )
+                input_tokens = (
+                    cand.input_tokens if usage_estimated else response.input_tokens
+                )
+                output_tokens = (
+                    _counter_for(cand.model)("".join(chunks))
+                    if usage_estimated
+                    else response.output_tokens
+                )
+                cost = compute_cost(cand.model, input_tokens, output_tokens)
+                response = response.model_copy(
+                    update={
+                        "input_tokens": input_tokens,
+                        "output_tokens": output_tokens,
+                    }
+                )
+                elapsed_ms = int((time.perf_counter() - start) * 1000)
+                await self._safe_record(
+                    Attempt(
+                        *base,
+                        True,
+                        None,
+                        elapsed_ms,
+                        *estimate,
+                        None if usage_estimated else input_tokens,
+                        None if usage_estimated else output_tokens,
+                        None if usage_estimated else cost,
+                    )
+                )
+                yield ChatStreamEvent(
+                    response=response,
+                    usage_estimated=usage_estimated,
+                )
+                return
+            except Exception as exc:
+                elapsed_ms = int((time.perf_counter() - start) * 1000)
+                errors[cand.model] = exc
+                log.warning("Streaming model %s failed (%s)", cand.model, exc)
+                await self._safe_record(
+                    Attempt(
+                        *base,
+                        False,
+                        type(exc).__name__,
+                        elapsed_ms,
+                        *estimate,
+                    )
+                )
+                if emitted_text:
+                    raise AllModelsFailedError(errors) from exc
 
         raise AllModelsFailedError(errors)
 

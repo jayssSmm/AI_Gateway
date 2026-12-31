@@ -1,4 +1,5 @@
 import base64
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -115,6 +116,13 @@ class ChatResponse(BaseModel):
     cached: bool = False
 
     finish_reason: str | None = None
+
+
+@dataclass
+class ChatStreamEvent:
+    text: str = ""
+    response: ChatResponse | None = None
+    usage_estimated: bool = False
 
 
 # --- Classification 

@@ -1,10 +1,16 @@
 import json
 import time
 from abc import ABC, abstractmethod
+from typing import AsyncIterator
 
 from groq import AsyncGroq 
 from app.semantics.message import *
-from app.semantics.message import ImagePart, TextPart, UnsupportedInputError
+from app.semantics.message import (
+    ChatStreamEvent,
+    ImagePart,
+    TextPart,
+    UnsupportedInputError,
+)
 from app_policy.policy import DEFAULT_POLICY
 import os
 
@@ -62,12 +68,8 @@ class GroqAdapter(ModelAdapter):
         self.client = AsyncGroq(api_key=api_key)
 
     async def generate(self, request: ChatRequest) -> ChatResponse:
-
-        # Streaming has a different return shape; fail loudly instead of
-        # silently returning a non-streamed answer to a caller expecting chunks.
-
         if request.stream:
-            raise NotImplementedError("stream=True is not supported by GroqAdapter yet")
+            raise ValueError("Use stream() for streaming requests.")
         
         # request.model is a routing hint ("auto", "fast", ...) resolved by your
         # router BEFORE it picks an adapter. The adapter always uses self.model.
@@ -76,6 +78,52 @@ class GroqAdapter(ModelAdapter):
             [{"role": m.role, "content": _to_groq_content(m.content)} for m in request.messages],
             request.temperature,
             request.max_tokens,
+        )
+
+    async def stream(self, request: ChatRequest) -> AsyncIterator[ChatStreamEvent]:
+        messages = [
+            {"role": message.role, "content": _to_groq_content(message.content)}
+            for message in request.messages
+        ]
+        start = time.perf_counter()
+        stream = await self.client.chat.completions.create(
+            model=self.model,
+            messages=messages,
+            temperature=request.temperature,
+            max_completion_tokens=request.max_tokens,
+            stream=True,
+        )
+        content: list[str] = []
+        input_tokens = 0
+        output_tokens = 0
+        usage_estimated = True
+        finish_reason = None
+
+        async for chunk in stream:
+            if chunk.usage is not None:
+                input_tokens = chunk.usage.prompt_tokens or 0
+                output_tokens = chunk.usage.completion_tokens or 0
+                usage_estimated = False
+            if not chunk.choices:
+                continue
+            choice = chunk.choices[0]
+            finish_reason = choice.finish_reason or finish_reason
+            text = choice.delta.content or ""
+            if text:
+                content.append(text)
+                yield ChatStreamEvent(text=text)
+
+        yield ChatStreamEvent(
+            response=ChatResponse(
+                content="".join(content),
+                model_used=self.model,
+                provider=self.name,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                latency_ms=(time.perf_counter() - start) * 1000,
+                finish_reason=finish_reason,
+            ),
+            usage_estimated=usage_estimated,
         )
 
     async def _complete(

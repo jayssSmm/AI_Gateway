@@ -1,7 +1,9 @@
+import json
 from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, field_validator
+from starlette.responses import StreamingResponse
 
 from app.routing.model_classification.classification import ROUTES
 from app.routing.token_price.prices import compute_cost
@@ -29,7 +31,10 @@ def get_options() -> dict[str, list[str]]:
 
 
 @router.post("/chat")
-async def chat(submission: ChatSubmission, http_request: Request) -> dict[str, Any]:
+async def chat(
+    submission: ChatSubmission,
+    http_request: Request,
+) -> StreamingResponse:
     classify_prompt: Callable[[str], tuple[str, float]] | None = (
         http_request.app.state.classifier
     )
@@ -64,30 +69,57 @@ async def chat(submission: ChatSubmission, http_request: Request) -> dict[str, A
         messages=[ChatMessage(role="user", content=submission.prompt)]
     )
     try:
-        response, _ = await http_request.app.state.router.execute(
-            request,
-            capability=capability,
-            tier=submission.tier,
-        )
+        active_router = http_request.app.state.router
+        decision = active_router.route(request, capability, submission.tier)
     except (NoRouteError, NoEligibleModelError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except AllModelsFailedError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail="All eligible models failed to respond.",
-        ) from exc
 
-    return {
-        "answer": response.content,
-        "model": response.model_used,
-        "classification": capability,
-        "classificationScore": classification_score,
-        "tier": submission.tier,
-        "costUsd": compute_cost(
-            response.model_used,
-            response.input_tokens,
-            response.output_tokens,
-        ),
-        "inputTokens": response.input_tokens,
-        "outputTokens": response.output_tokens,
-    }
+    async def events():
+        try:
+            async for event in active_router.stream(
+                request,
+                capability,
+                submission.tier,
+                decision=decision,
+            ):
+                if event.response is None:
+                    yield "data: " + json.dumps(
+                        {"type": "delta", "text": event.text}
+                    ) + "\n\n"
+                    continue
+
+                response = event.response
+                yield "data: " + json.dumps(
+                    {
+                        "type": "done",
+                        "answer": response.content,
+                        "model": response.model_used,
+                        "classification": capability,
+                        "classificationScore": classification_score,
+                        "tier": submission.tier,
+                        "costUsd": compute_cost(
+                            response.model_used,
+                            response.input_tokens,
+                            response.output_tokens,
+                        ),
+                        "inputTokens": response.input_tokens,
+                        "outputTokens": response.output_tokens,
+                        "usageEstimated": event.usage_estimated,
+                    }
+                ) + "\n\n"
+        except AllModelsFailedError:
+            yield "data: " + json.dumps(
+                {
+                    "type": "error",
+                    "detail": "All eligible models failed to respond.",
+                }
+            ) + "\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )

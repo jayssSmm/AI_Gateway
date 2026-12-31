@@ -11,6 +11,47 @@ async function readJson(response) {
   return body;
 }
 
+async function readEventStream(response, onEvent) {
+  if (!response.ok) {
+    const body = await readJson(response);
+    throw new Error(body.detail || "The request could not be completed.");
+  }
+  if (!response.body) {
+    throw new Error("Streaming is not supported by this browser.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let completed = false;
+
+  function dispatch(record) {
+    const data = record
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trimStart())
+      .join("\n");
+    if (!data) return;
+
+    const event = JSON.parse(data);
+    onEvent(event);
+    if (event.type === "done") completed = true;
+    if (event.type === "error") throw new Error(event.detail);
+  }
+
+  while (true) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    const records = buffer.split(/\r?\n\r?\n/);
+    buffer = records.pop() || "";
+    records.forEach(dispatch);
+    if (done) break;
+  }
+
+  if (buffer.trim()) dispatch(buffer);
+  if (!completed) throw new Error("The model stream ended before completion.");
+}
+
 function formatCost(value) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -57,7 +98,7 @@ export default function App() {
     event.preventDefault();
     setSubmitting(true);
     setError("");
-    setResult(null);
+    setResult({ answer: "", streaming: true });
 
     try {
       const response = await fetch("/api/chat", {
@@ -65,8 +106,20 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt, tier }),
       });
-      setResult(await readJson(response));
+      await readEventStream(response, (event) => {
+        if (event.type === "delta") {
+          setResult((current) => ({
+            ...current,
+            answer: current.answer + event.text,
+          }));
+        } else if (event.type === "done") {
+          setResult({ ...event, streaming: false });
+        }
+      });
     } catch (submitError) {
+      setResult((current) =>
+        current ? { ...current, streaming: false } : current,
+      );
       setError(submitError.message);
     } finally {
       setSubmitting(false);
@@ -162,17 +215,22 @@ export default function App() {
           <section className="result" aria-live="polite">
             <div className="result-heading">
               <h2>Response</h2>
-              <span className="cost">{formatCost(result.costUsd)}</span>
+              {Number.isFinite(result.costUsd) && (
+                <span className="cost">{formatCost(result.costUsd)}</span>
+              )}
             </div>
-            <p className="model-line">
-              Classified as {result.classification} · {result.model} ·{" "}
-              {result.inputTokens} input /{" "}
-              {result.outputTokens} output tokens
-            </p>
+            {result.model && (
+              <p className="model-line">
+                Classified as {result.classification} · {result.model} ·{" "}
+                {result.inputTokens} input / {result.outputTokens} output tokens
+                {result.usageEstimated ? " · estimated usage" : ""}
+              </p>
+            )}
             <div className="answer">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>
                 {result.answer ?? ""}
               </ReactMarkdown>
+              {result.streaming && <span className="streaming-cursor" aria-label="Response is streaming" />}
             </div>
           </section>
         )}
