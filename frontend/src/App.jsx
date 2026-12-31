@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import Dashboard from "./Dashboard.jsx";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 async function readJson(response) {
   const body = await response.json();
@@ -167,7 +169,11 @@ export default function App() {
               {result.inputTokens} input /{" "}
               {result.outputTokens} output tokens
             </p>
-            <div className="answer">{result.answer}</div>
+            <div className="answer">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {result.answer ?? ""}
+              </ReactMarkdown>
+            </div>
           </section>
         )}
       </section>
