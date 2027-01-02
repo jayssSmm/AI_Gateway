@@ -1,32 +1,29 @@
-import json
 import time
-from abc import ABC, abstractmethod
-from typing import AsyncIterator
+from typing import Any, AsyncIterator
 
-from groq import AsyncGroq 
-from app.semantics.message import *
+from app.adapter.base import ClassifierAdapter, ModelAdapter
+from app.adapter.groq_client import create_groq_client
+from app.adapter.moderation import policy_result
 from app.semantics.message import (
+    ChatRequest,
+    ChatResponse,
     ChatStreamEvent,
+    ClassificationResult,
     ImagePart,
     TextPart,
     UnsupportedInputError,
 )
 from app_policy.policy import DEFAULT_POLICY
-import os
-
-from dotenv import load_dotenv
-
-load_dotenv()
 
 
-def _to_groq_content(content):
+def _to_openai_content(
+    content: str | list[TextPart | ImagePart],
+) -> str | list[dict[str, Any]]:
     """Convert ChatMessage.content into what Groq's chat API accepts.
 
     str stays a str. A list of parts becomes OpenAI-style content blocks:
       TextPart  -> {"type": "text", "text": ...}
-      ImagePart -> {"type": "image_url", "image_url": {"url": "data:<mime>;base64,<data>"}}
-    (model_dump() on an ImagePart produced your own field names, which Groq
-    rejected with a 400.)
+      ImagePart -> {"type": "image_url", "image_url": {"url": "..."}}
     """
     if isinstance(content, str):
         return content
@@ -37,25 +34,13 @@ def _to_groq_content(content):
         elif isinstance(part, ImagePart):
             blocks.append({
                 "type": "image_url",
-                "image_url": {"url": f"data:{part.media_type};base64,{part.data}"},
+                "image_url": {"url": part.as_url()},
             })
         else:
-            raise UnsupportedInputError(f"unsupported content part: {type(part).__name__}")
+            raise UnsupportedInputError(
+                f"unsupported content part: {type(part).__name__}"
+            )
     return blocks
-
-
-class ModelAdapter(ABC):
-    name: str
-
-    @abstractmethod
-    async def generate(self, request: ChatRequest) -> ChatResponse: ...
-
-
-class ClassifierAdapter(ABC):
-    name: str
-
-    @abstractmethod
-    async def classify(self, text: str) -> ClassificationResult: ...
 
 
 class GroqAdapter(ModelAdapter):
@@ -63,26 +48,29 @@ class GroqAdapter(ModelAdapter):
     name = "groq"
     default_model: str = "openai/gpt-oss-120b"
 
-    def __init__(self, api_key: str = os.getenv("GROQ_API_KEY"), model: str | None = None):
+    def __init__(self, api_key: str | None = None, model: str | None = None):
         self.model = model or self.default_model
-        self.client = AsyncGroq(api_key=api_key)
+        self.client = create_groq_client(api_key)
 
     async def generate(self, request: ChatRequest) -> ChatResponse:
         if request.stream:
             raise ValueError("Use stream() for streaming requests.")
-        
+
         # request.model is a routing hint ("auto", "fast", ...) resolved by your
         # router BEFORE it picks an adapter. The adapter always uses self.model.
 
         return await self._complete(
-            [{"role": m.role, "content": _to_groq_content(m.content)} for m in request.messages],
+            [
+                {"role": message.role, "content": _to_openai_content(message.content)}
+                for message in request.messages
+            ],
             request.temperature,
             request.max_tokens,
         )
 
     async def stream(self, request: ChatRequest) -> AsyncIterator[ChatStreamEvent]:
         messages = [
-            {"role": message.role, "content": _to_groq_content(message.content)}
+            {"role": message.role, "content": _to_openai_content(message.content)}
             for message in request.messages
         ]
         start = time.perf_counter()
@@ -127,7 +115,10 @@ class GroqAdapter(ModelAdapter):
         )
 
     async def _complete(
-        self, messages: list[dict], temperature: float, max_tokens: int
+        self,
+        messages: list[dict[str, Any]],
+        temperature: float | None,
+        max_tokens: int | None,
     ) -> ChatResponse:
         
         start = time.perf_counter()
@@ -160,17 +151,16 @@ class GroqLightweightAdapter(GroqAdapter):
 
 
 class GroqVisionAdapter(GroqAdapter):
-
     default_model = "qwen/qwen3.8-27b"
 
     async def describe(
         self,
-        image_url: str, 
+        image_url: str,
         prompt: str = "Describe this image.",
         temperature: float = 0.2,
         max_tokens: int = 512,
     ) -> ChatResponse:
-        
+
         messages = [{
             "role": "user",
             "content": [
@@ -192,13 +182,13 @@ class GroqPromptGuardAdapter(ClassifierAdapter):
 
     def __init__(
         self,
-        api_key: str = os.getenv("GROQ_API_KEY"),
+        api_key: str | None = None,
         model: str = "meta-llama/llama-prompt-guard-2-86m",
         threshold: float = 0.5,
     ):
         self.model = model
         self.threshold = threshold
-        self.client = AsyncGroq(api_key=api_key)
+        self.client = create_groq_client(api_key)
 
     async def classify(self, text: str) -> ClassificationResult:
         start = time.perf_counter()
@@ -238,13 +228,13 @@ class GroqSafeguardAdapter(ClassifierAdapter):
 
     def __init__(
         self,
-        api_key: str = os.getenv("GROQ_API_KEY"),
+        api_key: str | None = None,
         model: str = "openai/gpt-oss-safeguard-20b",
         policy: str | None = None,
     ):
         self.model = model
         self.policy = policy or DEFAULT_POLICY
-        self.client = AsyncGroq(api_key=api_key)
+        self.client = create_groq_client(api_key)
 
     async def classify(self, text: str) -> ClassificationResult:
         start = time.perf_counter()
@@ -259,22 +249,9 @@ class GroqSafeguardAdapter(ClassifierAdapter):
         )
         latency = (time.perf_counter() - start) * 1000
         content = (raw.choices[0].message.content or "").strip()
-        content_json = content.removeprefix("```json").removesuffix("```").strip()
-        try:
-            data = json.loads(content_json)
-            flagged = bool(int(data.get("violation", 1)))
-            return ClassificationResult(
-                flagged=flagged,
-                label=data.get("category"),
-                rationale=data.get("rationale"),
-                raw=content,
-                model_used=self.model,
-                provider=self.name,
-                latency_ms=latency,
-            )
-        except (json.JSONDecodeError, ValueError, TypeError):
-            # Fail closed on malformed output.
-            return ClassificationResult(
-                flagged=True, label="unparseable_output", raw=content,
-                model_used=self.model, provider=self.name, latency_ms=latency,
-            )
+        return policy_result(
+            content,
+            model=self.model,
+            provider=self.name,
+            latency_ms=latency,
+        )

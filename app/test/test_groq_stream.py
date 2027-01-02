@@ -1,6 +1,11 @@
 from types import SimpleNamespace
 
-from app.adapter.groq_Adapter import GroqAdapter
+from app.adapter import groq_client
+from app.adapter.groq_Adapter import (
+    GroqAdapter,
+    GroqPromptGuardAdapter,
+    GroqSafeguardAdapter,
+)
 from app.semantics.message import ChatMessage, ChatRequest
 
 
@@ -31,6 +36,27 @@ class FakeCompletions:
 
 async def collect(adapter, request):
     return [event async for event in adapter.stream(request)]
+
+
+def test_groq_adapters_use_openai_sdk_with_groq_endpoint(monkeypatch):
+    calls = []
+
+    def fake_openai_client(**kwargs):
+        calls.append(kwargs)
+        return object()
+
+    monkeypatch.setattr(groq_client, "AsyncOpenAI", fake_openai_client)
+
+    GroqAdapter(api_key="test-key")
+    GroqPromptGuardAdapter(api_key="test-key")
+    GroqSafeguardAdapter(api_key="test-key")
+
+    assert calls == [
+        {
+            "api_key": "test-key",
+            "base_url": "https://api.groq.com/openai/v1",
+        }
+    ] * 3
 
 
 def test_groq_adapter_streams_without_unsupported_stream_options(run):

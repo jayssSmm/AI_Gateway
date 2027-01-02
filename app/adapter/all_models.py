@@ -1,19 +1,22 @@
-import requests
-import os
-from dotenv import load_dotenv
+import asyncio
 from pprint import pprint
+from typing import Any
 
-load_dotenv()
+from app.adapter.groq_client import create_groq_client
 
-api_key = os.getenv("GROQ_API_KEY")
 
-url = "https://api.groq.com/openai/v1/models"
+async def list_models() -> list[dict[str, Any]]:
+    client = create_groq_client()
+    try:
+        response = await client.models.list()
+        return [model.model_dump() for model in response.data]
+    finally:
+        await client.close()
 
-headers = {
-    "Authorization": f"Bearer {api_key}"
-}
 
-response = requests.get(url, headers=headers)
+def main() -> None:
+    pprint(asyncio.run(list_models()), sort_dicts=False, width=100)
 
-print(f"Status Code: {response.status_code}")
-pprint(response.json(), sort_dicts=False, width=100)
+
+if __name__ == "__main__":
+    main()

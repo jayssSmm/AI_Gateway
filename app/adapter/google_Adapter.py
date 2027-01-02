@@ -1,43 +1,42 @@
+import os
+import time
+
+from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-import base64
-import time
-import json
-from app.adapter.groq_Adapter import ClassifierAdapter, ClassificationResult, ModelAdapter
+from app.adapter.base import ClassifierAdapter, ModelAdapter
+from app.adapter.moderation import policy_result
 from app.semantics.message import (
     ChatRequest,
     ChatResponse,
+    ClassificationResult,
+    Content,
     ImagePart,
     TextPart,
     UnsupportedInputError,
+    content_text,
+    to_parts,
 )
 from app_policy.policy import DEFAULT_POLICY
 
-import os
-from dotenv import load_dotenv
 
-load_dotenv()
-
-
-def _text_of(content) -> str:
-    if isinstance(content, str):
-        return content
-    return "\n".join(p.text for p in content if isinstance(p, TextPart))
-
-
-def _parts(content) -> list[types.Part]:
-    if isinstance(content, str):
-        return [types.Part.from_text(text=content)]
+def _parts(content: Content) -> list[types.Part]:
     parts: list[types.Part] = []
-    for p in content:
-        if isinstance(p, TextPart):
-            parts.append(types.Part.from_text(text=p.text))
-        elif isinstance(p, ImagePart):
-            parts.append(types.Part.from_bytes(
-                data=base64.b64decode(p.data), mime_type=p.media_type))
+    for part in to_parts(content):
+        if isinstance(part, TextPart):
+            parts.append(types.Part.from_text(text=part.text))
+        elif isinstance(part, ImagePart):
+            parts.append(
+                types.Part.from_bytes(
+                    data=part.as_bytes(),
+                    mime_type=part.media_type,
+                )
+            )
         else:
-            raise UnsupportedInputError(f"unsupported content part: {type(p).__name__}")
+            raise UnsupportedInputError(
+                f"unsupported content part: {type(part).__name__}"
+            )
     return parts
 
 
@@ -58,11 +57,13 @@ class GeminiClassifierAdapter(ClassifierAdapter, ModelAdapter):
 
     def __init__(
         self,
-        api_key: str = os.getenv("GEMINI_API_KEY"),
+        api_key: str | None = None,
         model: str | None = None,
         policy: str | None = None,
         max_output_tokens: int = 512,
     ):
+        load_dotenv()
+        api_key = api_key or os.getenv("GEMINI_API_KEY")
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not set (check your .env location)")
         self.model = model or self.default_model
@@ -81,7 +82,7 @@ class GeminiClassifierAdapter(ClassifierAdapter, ModelAdapter):
         contents: list[types.Content] = []
         for m in request.messages:
             if m.role == "system":
-                system_chunks.append(_text_of(m.content))
+                system_chunks.append(content_text(m.content))
             else:
                 role = "model" if m.role == "assistant" else "user"
                 contents.append(types.Content(role=role, parts=_parts(m.content)))
@@ -93,7 +94,9 @@ class GeminiClassifierAdapter(ClassifierAdapter, ModelAdapter):
 
         start = time.perf_counter()
         raw = await self.client.aio.models.generate_content(
-            model=self.model, contents=contents, config=config,
+            model=self.model,
+            contents=contents,
+            config=config,
         )
         latency = (time.perf_counter() - start) * 1000
 
@@ -139,25 +142,12 @@ class GeminiClassifierAdapter(ClassifierAdapter, ModelAdapter):
 
         latency = (time.perf_counter() - start) * 1000
         # raw.text is None when the response was blocked or empty.
-        content = (raw.text or "").strip()
-        try:
-            data = json.loads(content)
-            flagged = bool(int(data.get("violation", 1)))
-            return ClassificationResult(
-                flagged=flagged,
-                label=data.get("category"),
-                rationale=data.get("rationale"),
-                raw=content,
-                model_used=self.model,
-                provider=self.name,
-                latency_ms=latency,
-            )
-        except (json.JSONDecodeError, ValueError, TypeError, AttributeError):
-            # Fail closed on malformed or empty output.
-            return ClassificationResult(
-                flagged=True, label="unparseable_output", raw=content,
-                model_used=self.model, provider=self.name, latency_ms=latency,
-            )
+        return policy_result(
+            raw.text,
+            model=self.model,
+            provider=self.name,
+            latency_ms=latency,
+        )
 
 
 class Gemini38FlashClassifier(GeminiClassifierAdapter):
