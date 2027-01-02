@@ -1,11 +1,15 @@
+import asyncio
 import json
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
 from app.fastapi.dashboard import _FILTERS_SQL
 from app.main import create_app
+from app.routing.cost_Based import Attempt
 from app.routing.model_classification.classification import ROUTES
+from app.routing.sqlite_store import SQLiteUsageStore
 from app.semantics.message import ChatResponse, ChatStreamEvent
 
 
@@ -60,7 +64,7 @@ class FakePool:
                 {"model": "model-b", "tier": "economy"},
             ]
 
-        _, _, _, tier, model = args
+        _, _, _, tier, _, model, _ = args
         matching = []
         for row in self.rows:
             if tier is not None and row["tier"] != tier:
@@ -163,7 +167,7 @@ def test_chat_rejects_blank_prompt():
 
 def test_dashboard_filters_returns_distinct_models_and_tiers():
     pool = FakePool()
-    with TestClient(create_app(router=FakeRouter(), db_pool=pool)) as client:
+    with TestClient(create_app(router=FakeRouter(), database=pool)) as client:
         response = client.get("/api/dashboard/filters")
 
     assert response.status_code == 200
@@ -197,7 +201,7 @@ def test_dashboard_summary_defaults_to_hourly_24_hour_window():
             ),
         ]
     )
-    with TestClient(create_app(router=FakeRouter(), db_pool=pool)) as client:
+    with TestClient(create_app(router=FakeRouter(), database=pool)) as client:
         response = client.get("/api/dashboard/summary")
 
     assert response.status_code == 200
@@ -226,7 +230,7 @@ def test_dashboard_summary_defaults_to_hourly_24_hour_window():
     assert failed_model["errorTypes"] == ["TimeoutError"]
     query, args = pool.calls[0]
     assert args[0] == "hour"
-    assert "created_at >= $2" in query
+    assert "created_at >= ?" in query
     assert args[2] - args[1] == timedelta(hours=24)
 
 
@@ -240,7 +244,7 @@ def test_dashboard_summary_applies_window_tier_and_model_filters():
             summary_row(current_day, "model-a", "premium"),
         ]
     )
-    with TestClient(create_app(router=FakeRouter(), db_pool=pool)) as client:
+    with TestClient(create_app(router=FakeRouter(), database=pool)) as client:
         response = client.get(
             "/api/dashboard/summary",
             params={"window": "7d", "tier": "economy", "model": "model-a"},
@@ -255,15 +259,15 @@ def test_dashboard_summary_applies_window_tier_and_model_filters():
     assert response.json()["totals"]["requests"] == 1
     assert response.json()["points"][-1]["models"][0]["model"] == "model-a"
     query, args = pool.calls[0]
-    assert "tier = $4" in query
-    assert "model = $5" in query
+    assert "tier = ?" in query
+    assert "model = ?" in query
     assert args[0] == "day"
-    assert args[3:] == ("economy", "model-a")
+    assert args[3:] == ("economy", "economy", "model-a", "model-a")
     assert args[2] - args[1] == timedelta(days=7)
 
 
 def test_dashboard_summary_returns_zero_filled_buckets_for_empty_data():
-    with TestClient(create_app(router=FakeRouter(), db_pool=FakePool())) as client:
+    with TestClient(create_app(router=FakeRouter(), database=FakePool())) as client:
         response = client.get("/api/dashboard/summary", params={"window": "30d"})
 
     assert response.status_code == 200
@@ -281,7 +285,7 @@ def test_dashboard_summary_returns_zero_filled_buckets_for_empty_data():
 
 def test_dashboard_summary_rejects_unsupported_window():
     pool = FakePool()
-    with TestClient(create_app(router=FakeRouter(), db_pool=pool)) as client:
+    with TestClient(create_app(router=FakeRouter(), database=pool)) as client:
         response = client.get(
             "/api/dashboard/summary",
             params={"window": "90d"},
@@ -289,3 +293,64 @@ def test_dashboard_summary_rejects_unsupported_window():
 
     assert response.status_code == 422
     assert pool.calls == []
+
+
+def test_sqlite_database_starts_and_serves_dashboard(monkeypatch, tmp_path):
+    import app.main as main_module
+
+    monkeypatch.setattr(main_module, "build_default_adapters", lambda: {})
+    monkeypatch.setenv("SQLITE_DATABASE_PATH", str(tmp_path / "gateway.sqlite3"))
+
+    with TestClient(create_app()) as client:
+        filters = client.get("/api/dashboard/filters")
+
+        async def seed_attempts():
+            store = SQLiteUsageStore(client.app.state.database)
+            await store.record(
+                Attempt(
+                    request_id=uuid4(),
+                    attempt_no=1,
+                    model="openai/gpt-oss-120b",
+                    capability="reasoning",
+                    tier="standard",
+                    success=True,
+                    error_type=None,
+                    latency_ms=32,
+                    est_input_tokens=12,
+                    est_output_tokens=16,
+                    est_cost_usd=0.00005,
+                    input_tokens=10,
+                    output_tokens=8,
+                    cost_usd=0.00004,
+                )
+            )
+            await store.record(
+                Attempt(
+                    request_id=uuid4(),
+                    attempt_no=1,
+                    model="openai/gpt-oss-120b",
+                    capability="reasoning",
+                    tier="standard",
+                    success=False,
+                    error_type="TimeoutError",
+                    latency_ms=75,
+                    est_input_tokens=20,
+                    est_output_tokens=20,
+                    est_cost_usd=0.00002,
+                )
+            )
+
+        asyncio.run(seed_attempts())
+        summary = client.get("/api/dashboard/summary")
+
+    assert filters.status_code == 200
+    assert filters.json() == {"models": [], "tiers": []}
+    assert summary.status_code == 200
+    assert summary.json()["window"] == "24h"
+    assert len(summary.json()["points"]) == 25
+    assert summary.json()["totals"] == {
+        "requests": 2,
+        "tokens": 18,
+        "errors": 1,
+        "costUsd": 0.00004,
+    }

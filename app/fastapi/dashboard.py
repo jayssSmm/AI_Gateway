@@ -13,31 +13,33 @@ _WINDOWS: dict[str, tuple[timedelta, str]] = {
 
 _SUMMARY_SQL = """
 SELECT
-    date_trunc($1, created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS bucket_start,
+    CASE
+        WHEN ? = 'hour'
+            THEN strftime('%Y-%m-%dT%H:00:00+00:00', created_at)
+        ELSE strftime('%Y-%m-%dT00:00:00+00:00', created_at)
+    END AS bucket_start,
     model,
-    COUNT(*)::bigint AS requests,
-    COUNT(*) FILTER (WHERE NOT success)::bigint AS errors,
+    COUNT(*) AS requests,
+    SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) AS errors,
     COALESCE(SUM(CASE WHEN success
         THEN COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)
-        ELSE 0 END), 0)::bigint AS tokens,
-    COALESCE(SUM(CASE WHEN success THEN COALESCE(input_tokens, 0) ELSE 0 END), 0)::bigint AS input_tokens,
-    COALESCE(SUM(CASE WHEN success THEN COALESCE(output_tokens, 0) ELSE 0 END), 0)::bigint AS output_tokens,
-    COALESCE(SUM(CASE WHEN NOT success
+        ELSE 0 END), 0) AS tokens,
+    COALESCE(SUM(CASE WHEN success = 1 THEN COALESCE(input_tokens, 0) ELSE 0 END), 0) AS input_tokens,
+    COALESCE(SUM(CASE WHEN success = 1 THEN COALESCE(output_tokens, 0) ELSE 0 END), 0) AS output_tokens,
+    COALESCE(SUM(CASE WHEN success = 0
         THEN est_input_tokens + est_output_tokens
-        ELSE 0 END), 0)::bigint AS estimated_failed_tokens,
-    COALESCE(SUM(CASE WHEN success THEN cost_usd ELSE 0 END), 0)::numeric AS cost_usd,
-    COALESCE(SUM(est_cost_usd), 0)::numeric AS estimated_cost_usd,
-    COALESCE(AVG(latency_ms), 0)::double precision AS avg_latency_ms,
-    COALESCE(
-        array_agg(DISTINCT error_type)
-            FILTER (WHERE NOT success AND error_type IS NOT NULL),
-        ARRAY[]::text[]
-    ) AS error_types
+        ELSE 0 END), 0) AS estimated_failed_tokens,
+    COALESCE(SUM(CASE WHEN success = 1
+        THEN CAST(COALESCE(cost_usd, '0') AS REAL)
+        ELSE 0 END), 0) AS cost_usd,
+    COALESCE(SUM(CAST(est_cost_usd AS REAL)), 0) AS estimated_cost_usd,
+    COALESCE(AVG(latency_ms), 0) AS avg_latency_ms,
+    GROUP_CONCAT(DISTINCT error_type) AS error_types
 FROM llm_attempts
-WHERE created_at >= $2
-  AND created_at <= $3
-  AND ($4::text IS NULL OR tier = $4)
-  AND ($5::text IS NULL OR model = $5)
+WHERE created_at >= ?
+  AND created_at <= ?
+  AND (? IS NULL OR tier = ?)
+  AND (? IS NULL OR model = ?)
 GROUP BY bucket_start, model
 ORDER BY bucket_start, model
 """
@@ -56,7 +58,9 @@ def _floor_bucket(value: datetime, bucket_size: str) -> datetime:
     return value.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def _as_utc(value: datetime) -> datetime:
+def _as_utc(value: datetime | str) -> datetime:
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
@@ -64,7 +68,7 @@ def _as_utc(value: datetime) -> datetime:
 
 @router.get("/filters")
 async def get_dashboard_filters(request: Request) -> dict[str, list[str]]:
-    rows = await request.app.state.db_pool.fetch(_FILTERS_SQL)
+    rows = await request.app.state.database.fetch(_FILTERS_SQL)
     return {
         "models": sorted({row["model"] for row in rows}),
         "tiers": sorted({row["tier"] for row in rows}),
@@ -82,12 +86,14 @@ async def get_dashboard_summary(
     end = datetime.now(timezone.utc)
     start = end - duration
 
-    rows = await request.app.state.db_pool.fetch(
+    rows = await request.app.state.database.fetch(
         _SUMMARY_SQL,
         bucket_size,
         start,
         end,
         tier,
+        tier,
+        model,
         model,
     )
 
@@ -112,6 +118,7 @@ async def get_dashboard_summary(
         point = buckets.get(bucket_start)
         if point is None:
             continue
+        error_types = row["error_types"]
         item = {
             "model": row["model"],
             "requests": int(row["requests"]),
@@ -123,7 +130,11 @@ async def get_dashboard_summary(
             "costUsd": float(row["cost_usd"]),
             "estimatedCostUsd": float(row["estimated_cost_usd"]),
             "avgLatencyMs": float(row["avg_latency_ms"]),
-            "errorTypes": list(row["error_types"]),
+            "errorTypes": (
+                error_types.split(",")
+                if isinstance(error_types, str)
+                else list(error_types or [])
+            ),
         }
         point["models"].append(item)
         for field in ("requests", "tokens", "errors"):
