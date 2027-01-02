@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
@@ -5,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.fastapi.dashboard import _FILTERS_SQL
 from app.main import create_app
 from app.routing.model_classification.classification import ROUTES
-from app.semantics.message import ChatResponse
+from app.semantics.message import ChatResponse, ChatStreamEvent
 
 
 class FakeRouter:
@@ -24,6 +25,24 @@ class FakeRouter:
                 latency_ms=12.0,
             ),
             None,
+        )
+
+    def route(self, request, capability: str, tier: str):
+        return (request, capability, tier)
+
+    async def stream(self, request, capability: str, tier, decision=None):
+        self.calls.append((request, capability, tier))
+        yield ChatStreamEvent(text="A sample ")
+        yield ChatStreamEvent(text="answer")
+        yield ChatStreamEvent(
+            response=ChatResponse(
+                content="A sample answer",
+                model_used="openai/gpt-oss-20b",
+                provider="test",
+                input_tokens=100,
+                output_tokens=50,
+                latency_ms=12.0,
+            )
         )
 
 
@@ -95,7 +114,15 @@ def test_chat_returns_answer_and_actual_usage_cost():
         )
 
     assert response.status_code == 200
-    result = response.json()
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = [
+        json.loads(line.removeprefix("data: "))
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert [event["type"] for event in events] == ["delta", "delta", "done"]
+    assert "".join(event.get("text", "") for event in events) == "A sample answer"
+    result = events[-1]
     assert result["answer"] == "A sample answer"
     assert result["model"] == "openai/gpt-oss-20b"
     assert result["classification"] == "text"
