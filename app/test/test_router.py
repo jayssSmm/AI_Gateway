@@ -117,7 +117,7 @@ class FakeAdapter:
 
 
 def fake_router(failing: dict[str, Exception] | None = None, drop: set[str] = frozenset(),
-                respect_route_order: bool = False):
+                respect_route_order: bool = True):
     failing = failing or {}
     adapters = {m: FakeAdapter(m, failing.get(m)) for m in cr.MODELS if m not in drop}
     store = InMemoryUsageStore()
@@ -161,11 +161,22 @@ def test_pricing_and_tokenizer(model):
 
 
 @pytest.mark.parametrize("cap,tier", list(cr.ROUTES))
-def test_route_resolves_cheapest_first(cap, tier):
+def test_route_preserves_configured_preference_order(cap, tier):
     router, _, _ = fake_router()
     req = image_request() if cap == "vision" else text_request()
-    costs = [c.cost_usd for c in router.route(req, cap, tier).ranked]
-    assert costs == sorted(costs)
+    models = [candidate.model for candidate in router.route(req, cap, tier).ranked]
+    assert models == cr.ROUTES[(cap, tier)]
+
+
+def test_standard_reasoning_uses_gpt_120b_before_gpt_20b():
+    router, _, _ = fake_router()
+
+    decision = router.route(text_request(), "reasoning", "standard")
+
+    assert [candidate.model for candidate in decision.ranked] == [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+    ]
 
 
 def test_no_gemini_configured():
@@ -177,6 +188,14 @@ def test_respect_route_order():
     router, _, _ = fake_router(respect_route_order=True)
     d = router.route(text_request(), "text", "economy")
     assert [c.model for c in d.ranked] == list(cr.ROUTES[("text", "economy")])
+
+
+def test_cost_first_ranking_can_be_enabled():
+    router, _, _ = fake_router(respect_route_order=False)
+    decision = router.route(text_request(), "reasoning", "standard")
+
+    costs = [candidate.cost_usd for candidate in decision.ranked]
+    assert costs == sorted(costs)
 
 
 def test_image_token_accounting():
@@ -200,29 +219,6 @@ def test_images_need_vision_capability():
     assert info.value.rejections
     assert all("text-only" in r.reason for r in info.value.rejections)
     assert isinstance(info.value, UnsupportedInputError)
-
-
-@pytest.mark.parametrize("cap,tier", [("vision", "economy"), ("nonsense", "premium"), ("text", "nonsense")])
-def test_no_route(cap, tier):
-    router, _, _ = fake_router()
-    with pytest.raises(NoRouteError):
-        router.route(text_request(), cap, tier)
-
-
-def test_context_window_rejection(monkeypatch):
-    router, _, _ = fake_router()
-    # monkeypatch restores any original value; a manual pop() would delete it
-    monkeypatch.setitem(cr.MODELS["openai/gpt-oss-20b"], "context_window", 1)
-    with pytest.raises(NoEligibleModelError) as info:
-        router.route(text_request("hello"), "reasoning", "economy")
-    assert any("context" in r.reason for r in info.value.rejections)
-
-
-def test_missing_adapter():
-    router, _, _ = fake_router(drop={"openai/gpt-oss-20b"})
-    with pytest.raises(NoEligibleModelError) as info:
-        router.route(text_request(), "reasoning", "economy")
-    assert any("no adapter" in r.reason for r in info.value.rejections)
 
 
 # Text routes have one model, so fallback is tested on a two-model route

@@ -8,8 +8,10 @@ caller passes (request, capability, tier)
   -> each candidate is filtered (capability, images, context window, pricing)
   -> survivors are costed: input tokens (model-specific tokenizer + images)
      + estimated output tokens, priced per 1M tokens
-  -> ranked cheapest-first (ROUTES order breaks ties)
+  -> ranked by ROUTES preference (configured primary before fallbacks)
   -> execute() tries them in that order, falling back on error
+
+Set respect_route_order=False to rank eligible candidates by estimated cost.
 
 Adjust the import block to your project layout.
 """
@@ -171,13 +173,13 @@ class CostRouter:
         self,
         adapters: Mapping[str, ChatAdapter],
         usage_store: UsageStore | None = None,
-        respect_route_order: bool = False,
+        respect_route_order: bool = True,
     ) -> None:
         """
         adapters: model name -> adapter instance.
-        respect_route_order: if True, keep ROUTES order (primary/fallbacks as
-            you listed them) and use cost only for filtering/reporting. Default
-            False = rank by estimated cost, ROUTES order as tiebreak.
+        respect_route_order: keep ROUTES order (primary/fallbacks as listed)
+            instead of reordering eligible models by estimated cost. Defaults
+            to True so the configured primary is selected first.
         """
         self._adapters = adapters
         self._usage = usage_store or InMemoryUsageStore()
