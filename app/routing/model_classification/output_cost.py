@@ -41,17 +41,18 @@ DEFAULT_RATIO = 0.5
 
 # (floor, ceiling) on estimated output tokens per model
 OUTPUT_BOUNDS = {
-    "openai/gpt-oss-120b":                 (128, 8192),
-    "openai/gpt-oss-20b":                  (128, 6144),
+    # model: (floor, ceiling)
+    "openai/gpt-oss-120b":                 (1024, 8192),
+    "openai/gpt-oss-20b":                  (1024, 6144),
     "qwen/qwen3.8-27b":                    (128, 6144),
 
+    # Gemini: limits not checked
     "gemini-3.8-flash":                    (128, 8192),
     "gemini-3.6-flash":                    (128, 6144),
-
     "gemini-3.5-flash-lite":               (32, 2048),
     "gemini-3.1-flash-lite":               (32, 2048),
 
-    "openai/gpt-oss-safeguard-20b":        (10, 256),
+    "openai/gpt-oss-safeguard-20b":        (256, 1024),
     "meta-llama/llama-prompt-guard-2-86m": (1, 5),
 }
 

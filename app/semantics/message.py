@@ -96,7 +96,7 @@ class ChatRequest(BaseModel):
     )
 
     temperature: float | None = None
-    max_tokens: int = 512
+    max_tokens: int | None = Field(default=None, gt=0)
     stream: bool = False
 
     @property

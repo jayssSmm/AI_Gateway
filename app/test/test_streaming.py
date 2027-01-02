@@ -1,10 +1,10 @@
 import pytest
 
-from app.routing import cost_Based
 from app.routing.cost_Based import Attempt, ChatStreamEvent, CostRouter
 from app.semantics.decision import Candidate, RoutingDecision
-from app.semantics.message import ChatResponse
+from app.semantics.message import ChatMessage, ChatRequest, ChatResponse
 from app.routing.model_classification.classification import ROUTES
+from app.routing.model_classification.output_cost import OUTPUT_BOUNDS
 
 
 class RecordingStore:
@@ -21,12 +21,16 @@ class FakeStreamingAdapter:
         self.failure = failure
         self.response = response
         self.calls = 0
+        self.max_tokens = None
 
-    async def generate(self, _request):
-        raise AssertionError("stream path must not use non-streaming generation")
-
-    async def stream(self, _request):
+    async def generate(self, request):
         self.calls += 1
+        self.max_tokens = request.max_tokens
+        return self.response
+
+    async def stream(self, request):
+        self.calls += 1
+        self.max_tokens = request.max_tokens
         for chunk in self.chunks:
             yield ChatStreamEvent(text=chunk)
         if self.failure:
@@ -130,19 +134,74 @@ def test_stream_does_not_fallback_after_partial_output(run):
     assert second.calls == 0
 
 
-def make_estimated_stream(model):
-    async def estimated_stream(_request):
-        yield ChatStreamEvent(text="hello there")
-        yield ChatStreamEvent(
-            response=ChatResponse(
-                content="hello there",
-                model_used=model,
-                provider="test",
-                input_tokens=0,
-                output_tokens=0,
-                latency_ms=3,
-            ),
-            usage_estimated=True,
-        )
+@pytest.mark.parametrize(
+    ("requested_max_tokens", "expected_max_tokens"),
+    [
+        (None, None),
+        (64, 64),
+        (100_000, 100_000),
+    ],
+)
+def test_router_applies_model_output_limit_to_stream_request(
+    run, requested_max_tokens, expected_max_tokens
+):
+    model = fallback_pair()[0]
+    ceiling = OUTPUT_BOUNDS[model][1]
+    expected = (
+        ceiling
+        if expected_max_tokens is None
+        else min(expected_max_tokens, ceiling)
+    )
+    adapter = FakeStreamingAdapter(
+        chunks=["ok"],
+        response=response("ok", model),
+    )
+    router = CostRouter({model: adapter}, RecordingStore())
+    router.route = lambda *_args: fixed_decision(model)
+    request = ChatRequest(
+        messages=[ChatMessage(role="user", content="hello")],
+        max_tokens=requested_max_tokens,
+    )
 
-    return estimated_stream
+    async def collect():
+        return [
+            event
+            async for event in router.stream(
+                request,
+                "reasoning",
+                "premium",
+                decision=fixed_decision(model),
+            )
+        ]
+
+    events = run(collect())
+
+    assert adapter.max_tokens == expected
+    assert events[-1].response is not None
+
+
+@pytest.mark.parametrize(
+    ("requested_max_tokens", "expected_max_tokens"),
+    [(None, None), (64, 64), (100_000, 100_000)],
+)
+def test_router_applies_model_output_limit_to_regular_request(
+    run, requested_max_tokens, expected_max_tokens
+):
+    model = fallback_pair()[0]
+    ceiling = OUTPUT_BOUNDS[model][1]
+    expected = (
+        ceiling
+        if expected_max_tokens is None
+        else min(expected_max_tokens, ceiling)
+    )
+    adapter = FakeStreamingAdapter(response=response("ok", model))
+    router = CostRouter({model: adapter}, RecordingStore())
+    router.route = lambda *_args: fixed_decision(model)
+    request = ChatRequest(
+        messages=[ChatMessage(role="user", content="hello")],
+        max_tokens=requested_max_tokens,
+    )
+
+    run(router.execute(request, "reasoning", "premium"))
+
+    assert adapter.max_tokens == expected

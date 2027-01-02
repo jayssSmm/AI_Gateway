@@ -27,7 +27,10 @@ from app.routing.tokenizer.oss import count_token_oss
 from app.routing.tokenizer.qwen import count_token_qwen
 
 from app.routing.token_price.prices import compute_cost, input_prices, output_prices, IMAGE_TOKEN_COST
-from app.routing.model_classification.output_cost import estimate_output_tokens
+from app.routing.model_classification.output_cost import (
+    OUTPUT_BOUNDS,
+    estimate_output_tokens,
+)
 from app.routing.model_classification.classification import MODELS, ROUTES  # the dicts you pasted
 from app.semantics.message import (  # the pydantic models you pasted
     ChatRequest,
@@ -237,6 +240,17 @@ class CostRouter:
         ranked.sort(key=(lambda t: t[1]) if self._respect_order else (lambda t: (t[0], t[1])))
         return RoutingDecision(capability, tier, [c for _, _, c in ranked], rejected)
 
+    @staticmethod
+    def _request_for_candidate(request: ChatRequest, model: str) -> ChatRequest:
+        _, model_limit = OUTPUT_BOUNDS[model]
+        requested_limit = request.max_tokens
+        max_tokens = (
+            model_limit
+            if requested_limit is None
+            else min(requested_limit, model_limit)
+        )
+        return request.model_copy(update={"max_tokens": max_tokens})
+
     # -- execution with fallback --------------------------------------------
     async def execute(self, request, capability, tier):
         decision = self.route(request, capability, tier)
@@ -248,7 +262,8 @@ class CostRouter:
             est = (cand.input_tokens, cand.output_tokens, cand.cost_usd)  # match your Candidate fields
             start = time.perf_counter()
             try:
-                response = await self._adapters[cand.model].generate(request)
+                candidate_request = self._request_for_candidate(request, cand.model)
+                response = await self._adapters[cand.model].generate(candidate_request)
             except Exception as exc:
                 ms = int((time.perf_counter() - start) * 1000)
                 log.warning("Model %s failed (%s); trying next", cand.model, exc)
@@ -287,7 +302,8 @@ class CostRouter:
             try:
                 final_response = None
                 usage_estimated = False
-                async for event in stream_method(request):
+                candidate_request = self._request_for_candidate(request, cand.model)
+                async for event in stream_method(candidate_request):
                     if event.response is not None:
                         final_response = event.response
                         usage_estimated = event.usage_estimated
